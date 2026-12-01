@@ -21,7 +21,7 @@ public class LoginPage extends BaseClass {
     private static final String PASSWORD_EYE_ICON = "//span[contains(@class,'ant-input-password-icon')]";
     private static final String REMEMBER_DEVICE_CHECKBOX = "//input[contains(@class,'ant-checkbox-input')]";
     private static final String FORGOT_PASSWORD_LINK = "//a[normalize-space()='Forgot Password?']";
-    private static final String INITIALIZE_ACCOUNT_LINK = "//a[normalize-space()='Initialize Account']";
+    private static final String REGISTER_LINK = "//a[normalize-space()='Register here']";
     private static final String LOGIN_BTN = "//button[@type='submit']";
     private static final String ERROR_ALERT = "//div[@role='alert' and contains(@class,'ant-alert-error')]";
     private static final String ERROR_ALERT_CLOSE_BTN = "//button[contains(@class,'ant-alert-close-icon')]";
@@ -73,8 +73,8 @@ public class LoginPage extends BaseClass {
     @FindBy(xpath = FORGOT_PASSWORD_LINK)
     private WebElement forgotPasswordLink;
 
-    @FindBy(xpath = INITIALIZE_ACCOUNT_LINK)
-    private WebElement initializeAccountLink;
+    @FindBy(xpath = REGISTER_LINK)
+    private WebElement registerLink;
 
     @FindBy(xpath = LOGIN_BTN)
     private WebElement login_Btn;
@@ -109,7 +109,7 @@ public class LoginPage extends BaseClass {
             && displayedMethod(pass)
             && displayedMethod(passwordEyeIcon)
             && displayedMethod(forgotPasswordLink)
-            && displayedMethod(initializeAccountLink)
+            && displayedMethod(registerLink)
             && displayedMethod(login_Btn);
     }
 
@@ -178,10 +178,10 @@ public class LoginPage extends BaseClass {
         elementClick(forgotPasswordLink);
     }
 
-    public void clickInitializeAccountLink() {
-        webdriverWait(10, initializeAccountLink);
-        scrollDownAndScrollUp(false, initializeAccountLink);
-        elementClick(initializeAccountLink);
+    public void clickRegisterLink() {
+        webdriverWait(10, registerLink);
+        scrollDownAndScrollUp(false, registerLink);
+        elementClick(registerLink);
     }
 
     public String getErrorAlertMessage() {

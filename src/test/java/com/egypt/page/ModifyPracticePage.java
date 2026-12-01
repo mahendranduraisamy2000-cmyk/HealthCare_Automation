@@ -274,7 +274,7 @@ public class ModifyPracticePage extends BaseClass {
         wait.until(ExpectedConditions.urlContains("/practice/modify"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("prName")));
         wait.until(d -> {
-            String val = d.findElement(By.id("prName")).getAttribute("value");
+            String val = d.findElement(By.id("prName")).getDomProperty("value");
             return val != null && !val.trim().isEmpty();
         });
     }
@@ -307,11 +307,11 @@ public class ModifyPracticePage extends BaseClass {
     }
 
     public boolean isCompanyProfileTabActive() {
-        return "true".equals(companyProfileTab.getAttribute("aria-selected"));
+        return "true".equals(companyProfileTab.getDomAttribute("aria-selected"));
     }
 
     public boolean isDefaultSettingsTabActive() {
-        return "true".equals(defaultSettingsTab.getAttribute("aria-selected"));
+        return "true".equals(defaultSettingsTab.getDomAttribute("aria-selected"));
     }
 
     public void clickDefaultSettingsTab() {
@@ -328,7 +328,7 @@ public class ModifyPracticePage extends BaseClass {
 
     public String getFieldValueById(String id) {
         WebElement el = driver.findElement(By.id(id));
-        String val = el.getAttribute("value");
+        String val = el.getDomProperty("value");
         return val == null ? "" : val;
     }
 
@@ -389,13 +389,13 @@ public class ModifyPracticePage extends BaseClass {
     }
 
     public boolean isAdminAccountReadOnly() {
-        String ro = pUsername.getAttribute("readonly");
-        return ro != null && ("true".equalsIgnoreCase(ro) || ro.isEmpty());
+        String ro = pUsername.getDomAttribute("readonly");
+        return ro != null && ("true".equalsIgnoreCase(ro) || ro.isEmpty() || "readonly".equalsIgnoreCase(ro));
     }
 
     public boolean isPasswordReadOnly() {
-        String ro = pPassword.getAttribute("readonly");
-        return ro != null && ("true".equalsIgnoreCase(ro) || ro.isEmpty());
+        String ro = pPassword.getDomAttribute("readonly");
+        return ro != null && ("true".equalsIgnoreCase(ro) || ro.isEmpty() || "readonly".equalsIgnoreCase(ro));
     }
 
     public String getPasswordInputType() {
@@ -407,7 +407,7 @@ public class ModifyPracticePage extends BaseClass {
     }
 
     public int getFieldMaxLength(String id) {
-        String ml = driver.findElement(By.id(id)).getAttribute("maxlength");
+        String ml = driver.findElement(By.id(id)).getDomAttribute("maxlength");
         if (ml == null || ml.trim().isEmpty()) {
             return -1;
         }
@@ -417,7 +417,7 @@ public class ModifyPracticePage extends BaseClass {
     public boolean isLabelMarkedRequired(String forId) {
         List<WebElement> labels = driver.findElements(By.xpath("//label[@for='" + forId + "']"));
         if (labels.isEmpty()) return false;
-        String cls = labels.get(0).getAttribute("class");
+        String cls = labels.get(0).getDomAttribute("class");
         return cls != null && cls.contains("ant-form-item-required");
     }
 

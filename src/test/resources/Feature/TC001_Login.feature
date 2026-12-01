@@ -82,9 +82,9 @@ Feature: Login
     Then User should navigate to the page containing "/forgot-password"
 
   @TC14
-  Scenario: Navigate to Initialize Account page
-    When User clicks the Initialize Account link
-    Then User should navigate to the page containing "registerdotLab.jsp"
+  Scenario: Navigate to Register page
+    When User clicks the Register link
+    Then User should navigate to the page containing "/companyregistration"
 
   @TC15
   Scenario: Dismiss error alert banner

@@ -218,7 +218,7 @@ public class ScheduleAppointmentPage extends BaseClass {
     }
 
     public String getFieldValueById(String id) {
-        String val = driver.findElement(By.id(id)).getAttribute("value");
+        String val = driver.findElement(By.id(id)).getDomProperty("value");
         return val == null ? "" : val;
     }
 
@@ -293,8 +293,8 @@ public class ScheduleAppointmentPage extends BaseClass {
     }
 
     public boolean isPatBalanceReadOnly() {
-        String ro = patBalance.getAttribute("readonly");
-        return ro != null && ("true".equalsIgnoreCase(ro) || ro.isEmpty());
+        String ro = patBalance.getDomAttribute("readonly");
+        return ro != null && ("true".equalsIgnoreCase(ro) || ro.isEmpty() || "readonly".equalsIgnoreCase(ro));
     }
 
     // ---------- Patient Search & Select ----------

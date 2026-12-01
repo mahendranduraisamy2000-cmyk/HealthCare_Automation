@@ -244,10 +244,10 @@ public class TC001_Login_StepDefination extends BaseClass {
 		loginPage.clickForgotPasswordLink();
 	}
 
-	@When("User clicks the Initialize Account link")
-	public void user_clicks_the_initialize_account_link() {
+	@When("User clicks the Register link")
+	public void user_clicks_the_register_link() {
 		loginPage = new LoginPage(driver);
-		loginPage.clickInitializeAccountLink();
+		loginPage.clickRegisterLink();
 	}
 
 	@Then("User should navigate to the page containing {string}")
