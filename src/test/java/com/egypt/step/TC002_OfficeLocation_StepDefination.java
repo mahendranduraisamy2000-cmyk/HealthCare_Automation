@@ -130,11 +130,6 @@ public class TC002_OfficeLocation_StepDefination extends BaseClass {
 
 	// ---------------- Navigation ----------------
 
-	@When("User navigates to Practice Details")
-	public void user_navigates_to_practice_details() {
-		page().clickPracticeDetails();
-	}
-
 	@When("User opens Office Location")
 	public void user_opens_office_location() {
 		page().clickOfficeLocation();
@@ -152,11 +147,6 @@ public class TC002_OfficeLocation_StepDefination extends BaseClass {
 	}
 
 	// ---------------- Create form ----------------
-
-	@When("User leaves all mandatory fields empty")
-	public void user_leaves_all_mandatory_fields_empty() {
-		page().clearMandatoryFields();
-	}
 
 	@When("User enters the following location details:")
 	public void user_enters_the_following_location_details(Map<String, String> data) {
@@ -301,11 +291,6 @@ public class TC002_OfficeLocation_StepDefination extends BaseClass {
 		page().enterSearchCity(searchedCity);
 	}
 
-	@When("User selects Governorate {string}")
-	public void user_selects_governorate(String governorate) {
-		page().selectSearchGovernorate(val(governorate));
-	}
-
 	@When("User searches for Facility Name {string}")
 	public void user_searches_for_facility_name(String facilityName) {
 		searchedFacility = val(facilityName);
@@ -342,11 +327,6 @@ public class TC002_OfficeLocation_StepDefination extends BaseClass {
 	}
 
 	// ---------------- Verifications ----------------
-
-	@Then("Mandatory field validation messages should be displayed")
-	public void mandatory_field_validation_messages_should_be_displayed() {
-		Assert.assertTrue(page().isValidationDisplayed(), "Mandatory validation messages not displayed");
-	}
 
 	@Then("User should remain on Create Location page")
 	public void user_should_remain_on_create_location_page() {
