@@ -63,21 +63,27 @@ public class BedMasterPage extends BaseClass {
 
     // ---------- Verified Bed Master Filter Controls ----------
     private static final By LOCATION_DROPDOWN_SELECTOR = By.xpath(
-            "//label[@for='oid' or normalize-space()='Location' or starts-with(normalize-space(),'Location')]/ancestor::div[contains(@class,'ant-form-item')][1]//div[contains(@class,'ant-select-selector')]");
+            "//label[@for='oid' or starts-with(normalize-space(),'Location')]/ancestor::div[contains(@class,'ant-form-item') or .//div[contains(@class,'ant-select-selector')]][1]//div[contains(@class,'ant-select-selector')] | "
+            + "//*[self::div or self::span or self::label][starts-with(normalize-space(),'Location')]/following-sibling::div[contains(@class,'ant-select')][1]//div[contains(@class,'ant-select-selector')]");
     private static final By LOCATION_INPUT = By.xpath(
-            "//label[@for='oid' or normalize-space()='Location' or starts-with(normalize-space(),'Location')]/ancestor::div[contains(@class,'ant-form-item')][1]//input");
+            "//label[@for='oid' or starts-with(normalize-space(),'Location')]/ancestor::div[contains(@class,'ant-form-item') or .//div[contains(@class,'ant-select-selector')]][1]//input | "
+            + "//*[self::div or self::span or self::label][starts-with(normalize-space(),'Location')]/following-sibling::div[contains(@class,'ant-select')][1]//input");
 
     private static final By ROOM_TYPE_DROPDOWN_SELECTOR = By.xpath(
-            "//label[@for='roomtype' or normalize-space()='Room Type']/ancestor::div[contains(@class,'ant-form-item')][1]//div[contains(@class,'ant-select-selector')] | "
-            + "//span[contains(@class,'ant-select-selection-placeholder') and normalize-space()='All Room Types']/ancestor::div[contains(@class,'ant-select-selector')]");
+            "//label[@for='roomtype' or normalize-space()='Room Type']/ancestor::div[contains(@class,'ant-form-item') or .//div[contains(@class,'ant-select-selector')]][1]//div[contains(@class,'ant-select-selector')] | "
+            + "//*[self::div or self::span or self::label][normalize-space()='Room Type']/following-sibling::div[contains(@class,'ant-select')][1]//div[contains(@class,'ant-select-selector')] | "
+            + "//span[contains(@class,'ant-select-selection-placeholder') and normalize-space()='All Room Types']/ancestor::div[contains(@class,'ant-select-selector')][1]");
     private static final By ROOM_TYPE_INPUT = By.xpath(
-            "//label[@for='roomtype' or normalize-space()='Room Type']/ancestor::div[contains(@class,'ant-form-item')][1]//input");
+            "//label[@for='roomtype' or normalize-space()='Room Type']/ancestor::div[contains(@class,'ant-form-item') or .//div[contains(@class,'ant-select-selector')]][1]//input | "
+            + "//*[self::div or self::span or self::label][normalize-space()='Room Type']/following-sibling::div[contains(@class,'ant-select')][1]//input");
 
     private static final By ROOM_DROPDOWN_SELECTOR = By.xpath(
-            "//label[@for='roomId' or normalize-space()='Room' or normalize-space()='Room Name']/ancestor::div[contains(@class,'ant-form-item')][1]//div[contains(@class,'ant-select-selector')] | "
-            + "//span[contains(@class,'ant-select-selection-placeholder') and normalize-space()='All Rooms']/ancestor::div[contains(@class,'ant-select-selector')]");
+            "//label[@for='roomId' or normalize-space()='Room' or normalize-space()='Room Name']/ancestor::div[contains(@class,'ant-form-item') or .//div[contains(@class,'ant-select-selector')]][1]//div[contains(@class,'ant-select-selector')] | "
+            + "//*[self::div or self::span or self::label][normalize-space()='Room' or normalize-space()='Room Name']/following-sibling::div[contains(@class,'ant-select')][1]//div[contains(@class,'ant-select-selector')] | "
+            + "//span[contains(@class,'ant-select-selection-placeholder') and normalize-space()='All Rooms']/ancestor::div[contains(@class,'ant-select-selector')][1]");
     private static final By ROOM_INPUT = By.xpath(
-            "//label[@for='roomId' or normalize-space()='Room' or normalize-space()='Room Name']/ancestor::div[contains(@class,'ant-form-item')][1]//input");
+            "//label[@for='roomId' or normalize-space()='Room' or normalize-space()='Room Name']/ancestor::div[contains(@class,'ant-form-item') or .//div[contains(@class,'ant-select-selector')]][1]//input | "
+            + "//*[self::div or self::span or self::label][normalize-space()='Room' or normalize-space()='Room Name']/following-sibling::div[contains(@class,'ant-select')][1]//input");
 
     private static final By BUILDING_INPUT = By.xpath("//input[@id='srchBuilding' or @placeholder='Search Building']");
     private static final By WING_INPUT = By.xpath("//input[@id='srchWing' or @placeholder='Search Wing']");
@@ -97,9 +103,13 @@ public class BedMasterPage extends BaseClass {
     private static final String ROW_EDIT_BUTTON_XPATH =
             "//tr[contains(@class,'ant-table-row')][.//td[contains(normalize-space(),'%s')]]//button[.//span[normalize-space()='Edit']]";
     private static final String ROW_DELETE_BUTTON_XPATH =
-            "//tr[contains(@class,'ant-table-row')][.//td[contains(normalize-space(),'%s')]]//button[.//span[normalize-space()='Delete']]";
+            "//tr[contains(@class,'ant-table-row')][.//td[contains(normalize-space(),'%s')]]//button[.//span[normalize-space()='Delete'] or normalize-space()='Delete']";
     private static final String ROW_ACTION_BUTTON_XPATH =
             "//tr[contains(@class,'ant-table-row')][.//td[contains(normalize-space(),'%s')]]//button[.//span[normalize-space()='%s'] or normalize-space()='%s']";
+
+    private static final By DELETE_CONFIRM_BUTTON = By.xpath(
+            "//div[contains(@class,'ant-popover') and not(contains(@class,'ant-popover-hidden'))]//div[contains(@class,'ant-popconfirm-buttons')]//button[contains(@class,'ant-btn-primary') or contains(@class,'ant-btn-dangerous') or .//span[normalize-space()='Yes' or normalize-space()='OK' or normalize-space()='Delete' or normalize-space()='Confirm']] | "
+            + "//div[contains(@class,'ant-modal-content') and not(ancestor::div[contains(translate(@style,' ',''),'display:none')])]//button[contains(@class,'ant-btn-primary') or contains(@class,'ant-btn-dangerous') or .//span[normalize-space()='Yes' or normalize-space()='OK' or normalize-space()='Delete' or normalize-space()='Confirm']]");
 
     /** Matches raw internal room type codes such as R0015, R0001, etc. */
     private static final Pattern RAW_ROOM_TYPE_CODE_PATTERN = Pattern.compile("^R\\d{2,}$", Pattern.CASE_INSENSITIVE);
@@ -192,7 +202,20 @@ public class BedMasterPage extends BaseClass {
 
     private WebElement openAntSelectAndGetPopup(By selectorLocator) {
         safeClick(selectorLocator);
-        return waitExplicit().until(d -> {
+        try {
+            return waitForVisibleSelectPopup(waitShort(3));
+        } catch (TimeoutException ignored) {
+            WebElement selector = waitVisible(selectorLocator);
+            scrollIntoView(selector);
+            ((JavascriptExecutor) driver).executeScript(
+                    "arguments[0].dispatchEvent(new MouseEvent('mousedown', {bubbles:true})); arguments[0].click();",
+                    selector);
+            return waitForVisibleSelectPopup(waitExplicit());
+        }
+    }
+
+    private WebElement waitForVisibleSelectPopup(WebDriverWait wait) {
+        return wait.until(d -> {
             List<WebElement> popups = d.findElements(VISIBLE_DROPDOWN_POPUP);
             for (int i = popups.size() - 1; i >= 0; i--) {
                 WebElement popup = popups.get(i);
@@ -412,7 +435,7 @@ public class BedMasterPage extends BaseClass {
      */
     public void navigateToBedMaster() {
         if (isAlreadyOnBedMasterScreen()) {
-            captureDefaultLocationIfUnset();
+            waitForBedMasterReady();
             return;
         }
 
@@ -575,6 +598,7 @@ public class BedMasterPage extends BaseClass {
     // ---------- Search & Clear Actions ----------
 
     public void clickSearch() {
+        waitForTableToSettle();
         safeClick(SEARCH_BTN);
         waitForTableToSettle();
     }
@@ -624,12 +648,10 @@ public class BedMasterPage extends BaseClass {
             // Spinner may not appear for fast responses
         }
         waitExplicit().until(d ->
-                isElementVisibleNow(RESULTS_TABLE)
-                        || isElementVisibleNow(BED_MASTER_TABLE_HEADER_INDICATOR)
-                        || !d.findElements(TABLE_ROWS).isEmpty()
+                !d.findElements(TABLE_ROWS).isEmpty()
                         || isElementVisibleNow(TABLE_EMPTY_STATE)
-                        || isElementVisibleNow(SEARCH_BTN)
-                        || isElementVisibleNow(CLEAR_BTN));
+                        || isElementVisibleNow(RESULTS_TABLE)
+                        || isElementVisibleNow(BED_MASTER_TABLE_HEADER_INDICATOR));
     }
 
     public int getResultRowCount() {
@@ -663,6 +685,25 @@ public class BedMasterPage extends BaseClass {
             }
         }
         return false;
+    }
+
+    /**
+     * Explicitly waits until a row containing {@code bedName} appears in the
+     * Bed Master results table, retrying Search once if an initial page load
+     * overwrote the first search click.
+     */
+    public boolean waitForBedPresentInTable(String bedName) {
+        try {
+            return Boolean.TRUE.equals(waitShort(8).until(d -> isBedPresentInTable(bedName)));
+        } catch (TimeoutException firstAttemptTimedOut) {
+            safeClick(SEARCH_BTN);
+            waitForTableToSettle();
+            try {
+                return Boolean.TRUE.equals(waitShort(12).until(d -> isBedPresentInTable(bedName)));
+            } catch (TimeoutException secondAttemptTimedOut) {
+                return false;
+            }
+        }
     }
 
     /**
@@ -742,6 +783,78 @@ public class BedMasterPage extends BaseClass {
     public void clickDeleteForBed(String bedName) {
         By deleteBtn = By.xpath(String.format(ROW_DELETE_BUTTON_XPATH, bedName));
         safeClick(deleteBtn);
+    }
+
+    /**
+     * Confirms an Ant Design Popconfirm, Ant Design Modal confirm dialog, or
+     * browser alert triggered after clicking Delete on a Bed Master row.
+     */
+    public void confirmDeletePrompt() {
+        try {
+            WebElement confirmBtn = waitExplicit().until(d -> {
+                try {
+                    d.switchTo().alert().accept();
+                    return d.findElement(By.tagName("body"));
+                } catch (Exception ignored) {
+                    // Not a native JS alert; check Ant Design popconfirm/modal below
+                }
+                for (WebElement btn : d.findElements(DELETE_CONFIRM_BUTTON)) {
+                    try {
+                        if (btn.isDisplayed()) {
+                            return btn;
+                        }
+                    } catch (StaleElementReferenceException ignored) {
+                        // Retry on next poll
+                    }
+                }
+                return null;
+            });
+
+            if (confirmBtn != null && !"body".equalsIgnoreCase(confirmBtn.getTagName())) {
+                scrollIntoView(confirmBtn);
+                try {
+                    waitShort(5).until(ExpectedConditions.elementToBeClickable(confirmBtn)).click();
+                } catch (Exception e) {
+                    ((JavascriptExecutor) driver).executeScript("arguments[0].click();", confirmBtn);
+                }
+                try {
+                    waitShort(8).until(d -> !isElementVisibleNow(DELETE_CONFIRM_BUTTON));
+                } catch (TimeoutException ignored) {
+                    // Prompt closed or replaced
+                }
+            }
+        } finally {
+            waitForTableToSettle();
+        }
+    }
+
+    /**
+     * Locates the specified bed row in Bed Master (filtering by Bed Name so it
+     * is visible on page 1), clicks Delete, confirms the deletion prompt, and
+     * explicitly waits until the bed record is removed from the results table.
+     */
+    public boolean deleteBedAndVerifyRemoved(String bedName) {
+        navigateToBedMaster();
+        enterBedName(bedName);
+        clickSearch();
+
+        if (!isBedPresentInTable(bedName)) {
+            return true;
+        }
+
+        clickDeleteForBed(bedName);
+        confirmDeletePrompt();
+
+        boolean removed;
+        try {
+            removed = Boolean.TRUE.equals(waitShort(10).until(d -> !isBedPresentInTable(bedName)));
+        } catch (TimeoutException e) {
+            // Re-run Search once to confirm server state if table did not auto-refresh
+            enterBedName(bedName);
+            clickSearch();
+            removed = !isBedPresentInTable(bedName);
+        }
+        return removed;
     }
 
     public void clickRowActionForBed(String bedName, String actionLabel) {

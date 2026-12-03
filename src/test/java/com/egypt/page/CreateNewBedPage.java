@@ -235,7 +235,20 @@ public class CreateNewBedPage extends BaseClass {
      */
     private WebElement openAntSelectAndGetPopup(By selectorLocator) {
         safeClick(selectorLocator);
-        return waitExplicit().until(d -> {
+        try {
+            return waitForVisibleSelectPopup(waitShort(3));
+        } catch (TimeoutException ignored) {
+            WebElement selector = waitVisible(selectorLocator);
+            scrollIntoView(selector);
+            ((JavascriptExecutor) driver).executeScript(
+                    "arguments[0].dispatchEvent(new MouseEvent('mousedown', {bubbles:true})); arguments[0].click();",
+                    selector);
+            return waitForVisibleSelectPopup(waitExplicit());
+        }
+    }
+
+    private WebElement waitForVisibleSelectPopup(WebDriverWait wait) {
+        return wait.until(d -> {
             List<WebElement> popups = d.findElements(VISIBLE_DROPDOWN_POPUP);
             for (int i = popups.size() - 1; i >= 0; i--) {
                 WebElement popup = popups.get(i);
@@ -581,6 +594,33 @@ public class CreateNewBedPage extends BaseClass {
 
     public void clickCreateBed() {
         safeClick(CREATE_BED_BTN);
+    }
+
+    /**
+     * Submits the Create New Bed form and explicitly waits until creation
+     * completes (toast/success notice, redirect away from Create New Bed, or
+     * Bed Name field reset) without using {@code Thread.sleep}.
+     */
+    public boolean submitBedAndWaitForCreation() {
+        String bedNameBeforeSubmit = getBedNameValue();
+        safeClick(CREATE_BED_BTN);
+
+        return Boolean.TRUE.equals(waitExplicit().until(d -> {
+            if (!getVisibleFormValidationErrors().isEmpty()) {
+                return Boolean.FALSE;
+            }
+            if (isElementVisibleNow(TOAST_MESSAGE)) {
+                return Boolean.TRUE;
+            }
+            if (!isCreateNewBedFormLoaded()) {
+                return Boolean.TRUE;
+            }
+            String currentBedName = getBedNameValue();
+            if (!bedNameBeforeSubmit.isEmpty() && currentBedName.isEmpty()) {
+                return Boolean.TRUE;
+            }
+            return null;
+        }));
     }
 
     public void clickCancel() {
@@ -1018,19 +1058,27 @@ public class CreateNewBedPage extends BaseClass {
     }
 
     public void enterModalRoomCharge(String charge) {
-        clearAndTypeVisibleModalInput(MODAL_ROOM_CHARGE_INPUT, charge);
+        if (charge != null && !charge.trim().isEmpty()) {
+            clearAndTypeVisibleModalInput(MODAL_ROOM_CHARGE_INPUT, charge);
+        }
     }
 
     public void enterModalBuilding(String building) {
-        clearAndTypeVisibleModalInput(MODAL_BUILDING_INPUT, building);
+        if (building != null && !building.trim().isEmpty()) {
+            clearAndTypeVisibleModalInput(MODAL_BUILDING_INPUT, building);
+        }
     }
 
     public void enterModalWing(String wing) {
-        clearAndTypeVisibleModalInput(MODAL_WING_INPUT, wing);
+        if (wing != null && !wing.trim().isEmpty()) {
+            clearAndTypeVisibleModalInput(MODAL_WING_INPUT, wing);
+        }
     }
 
     public void enterModalFloor(String floor) {
-        clearAndTypeVisibleModalInput(MODAL_FLOOR_INPUT, floor);
+        if (floor != null && !floor.trim().isEmpty()) {
+            clearAndTypeVisibleModalInput(MODAL_FLOOR_INPUT, floor);
+        }
     }
 
     public void enterModalRoomName(String roomName) {

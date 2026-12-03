@@ -8,27 +8,36 @@ import org.testng.Assert;
 import com.egypt.page.BedMasterPage;
 import com.egypt.page.CreateNewBedPage;
 import com.egypt.utills.BaseClass;
-import com.egypt.utills.TestDataGenerator;
 
+import io.cucumber.java.After;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import net.datafaker.Faker;
 
 /**
  * Cucumber Step Definitions for the Bed Management module
  * (Create New Bed, Create Room Modal, and Bed Master).
+ *
+ * <p>Uses {@link Faker} for unique runtime Bed Names, Room Names, and selective
+ * optional fields, verifies partial-string Bed Name search on Bed Master, and
+ * performs post-test cleanup for any bed created during test execution.</p>
  */
 public class BedManagementSteps extends BaseClass {
+
+    private static final Faker FAKER = new Faker(Locale.ENGLISH);
 
     private CreateNewBedPage createNewBedPage;
     private BedMasterPage bedMasterPage;
 
-    // Scenario-scoped state
+    // Scenario-scoped context
     private String pageSessionToken;
     private String createdRoomName;
     private String createdRoomLocation;
     private String createdRoomType;
-    private String appliedBedNameFilter;
-    private int initialBedMasterRowCount;
+    private String createdBedLocation;
+    private String createdBedName;
+    private String partialBedSearchQuery;
+    private String pendingCleanupBedName;
 
     private CreateNewBedPage createBedPage() {
         if (createNewBedPage == null) {
@@ -42,6 +51,66 @@ public class BedManagementSteps extends BaseClass {
             bedMasterPage = new BedMasterPage(driver);
         }
         return bedMasterPage;
+    }
+
+    // ==================== Dynamic Test Data Generators (Datafaker) ====================
+
+    /**
+     * Generates a unique alphabetic-prefixed Bed Name (e.g., "Harsh4821") so
+     * {@code bedName.substring(0, 3)} produces a realistic partial search term.
+     */
+    private String generateDynamicBedName() {
+        String alpha = FAKER.name().firstName().replaceAll("[^A-Za-z]", "");
+        if (alpha.length() < 4) {
+            alpha = "Ward";
+        }
+        if (alpha.length() > 8) {
+            alpha = alpha.substring(0, 8);
+        }
+        return alpha + FAKER.number().digits(4);
+    }
+
+    /** Generates a unique Room Name using Datafaker (e.g., "CarterRm482"). */
+    private String generateDynamicRoomName() {
+        String base = FAKER.name().lastName().replaceAll("[^A-Za-z]", "");
+        if (base.length() < 3) {
+            base = "Suite";
+        }
+        if (base.length() > 8) {
+            base = base.substring(0, 8);
+        }
+        return base + "Rm" + FAKER.number().digits(3);
+    }
+
+    /** Generates a selective optional Building label using Datafaker. */
+    private String generateDynamicBuilding() {
+        return "Bldg " + FAKER.letterify("?").toUpperCase(Locale.ROOT) + FAKER.number().digits(2);
+    }
+
+    /** Generates a selective optional Floor value using Datafaker. */
+    private String generateDynamicFloor() {
+        return String.valueOf(FAKER.number().numberBetween(1, 9));
+    }
+
+    // ==================== Post-Test Safety Cleanup Hook ====================
+
+    /**
+     * Safety-net cleanup hook running before {@code Hooks.closeBrowser()}
+     * (higher order runs first in Cucumber {@code @After}) so created QA bed
+     * records are still deleted even if an assertion fails mid-scenario.
+     */
+    @After(value = "@BedManagement", order = 20000)
+    public void cleanupCreatedBedIfRemaining() {
+        if (pendingCleanupBedName != null && !pendingCleanupBedName.isEmpty() && driver != null) {
+            try {
+                BedMasterPage page = new BedMasterPage(driver);
+                page.deleteBedAndVerifyRemoved(pendingCleanupBedName);
+            } catch (Exception e) {
+                System.out.println("Post-test bed cleanup warning for '" + pendingCleanupBedName + "': " + e.getMessage());
+            } finally {
+                pendingCleanupBedName = null;
+            }
+        }
     }
 
     // ==================== Create New Bed - Navigation & Initial UI State ====================
@@ -98,8 +167,7 @@ public class BedManagementSteps extends BaseClass {
         createBedPage().selectFirstAvailableLocation();
         createBedPage().selectFirstAvailableRoomType();
         createBedPage().selectFirstAvailableRoomName();
-        String uniqueBedName = "AutoBed-" + TestDataGenerator.postalCode();
-        createBedPage().enterBedName(uniqueBedName);
+        createBedPage().enterBedName(generateDynamicBedName());
     }
 
     @Then("Inline validation messages should clear on Create New Bed page")
@@ -110,7 +178,7 @@ public class BedManagementSteps extends BaseClass {
                         + createBedPage().getVisibleFormValidationErrors());
     }
 
-    // ==================== Create Room Modal ====================
+    // ==================== Create Room Modal (Dynamic Faker + Selective Optional Fields) ====================
 
     @When("User opens the Create Room modal from the Room Name dropdown")
     public void user_opens_the_create_room_modal_from_the_room_name_dropdown() {
@@ -124,16 +192,15 @@ public class BedManagementSteps extends BaseClass {
                 "Expected Create Room modal to be open after clicking '+ Create Room' in Room Name dropdown.");
     }
 
-    @When("User fills and submits a unique room in the Create Room modal with charge {string}, building {string}, wing {string}, and floor {string}")
-    public void user_fills_and_submits_a_unique_room_in_the_create_room_modal(
-            String charge, String building, String wing, String floor) {
-        createdRoomName = "AutoRoom-" + TestDataGenerator.postalCode();
+    @When("User fills and submits a dynamically generated room in the Create Room modal with charge {string} and selective optional fields")
+    public void user_fills_and_submits_a_dynamically_generated_room_in_the_create_room_modal(String charge) {
+        createdRoomName = generateDynamicRoomName();
         createdRoomLocation = createBedPage().selectModalLocation(null);
         createdRoomType = createBedPage().selectModalRoomType(null);
         createBedPage().enterModalRoomCharge(charge);
-        createBedPage().enterModalBuilding(building);
-        createBedPage().enterModalWing(wing);
-        createBedPage().enterModalFloor(floor);
+        // Selective optional fields: populate Building and Floor only, leaving Wing blank
+        createBedPage().enterModalBuilding(generateDynamicBuilding());
+        createBedPage().enterModalFloor(generateDynamicFloor());
         createBedPage().enterModalRoomName(createdRoomName);
         createBedPage().clickModalCreateRoomSubmit();
     }
@@ -166,7 +233,29 @@ public class BedManagementSteps extends BaseClass {
                 "Page refreshed while verifying updated Room Name dropdown options.");
     }
 
-    // ==================== Bed Master - Navigation, Search & Clear ====================
+    // ==================== End-to-End Bed Creation, Partial Search, Clear & Cleanup ====================
+
+    @When("User creates a new bed with a dynamically generated Bed Name")
+    public void user_creates_a_new_bed_with_a_dynamically_generated_bed_name() {
+        createNewBedPage = new CreateNewBedPage(driver);
+        createNewBedPage.navigateToCreateNewBed();
+        String existingLoc = createBedPage().getSelectedLocationText();
+        createdBedLocation = existingLoc.isEmpty()
+                ? createBedPage().selectFirstAvailableLocation()
+                : existingLoc;
+        createBedPage().selectFirstAvailableRoomType();
+        createBedPage().selectFirstAvailableRoomName();
+
+        createdBedName = generateDynamicBedName();
+        createBedPage().enterBedName(createdBedName);
+
+        boolean created = createBedPage().submitBedAndWaitForCreation();
+        Assert.assertTrue(created,
+                "Failed to create bed '" + createdBedName + "'. Validation errors: "
+                        + createBedPage().getVisibleFormValidationErrors());
+        pendingCleanupBedName = createdBedName;
+        System.out.println("[BedManagement] Created bed='" + createdBedName + "' at location='" + createdBedLocation + "'");
+    }
 
     @When("User navigates to the Bed Master page")
     public void user_navigates_to_the_bed_master_page() {
@@ -176,39 +265,35 @@ public class BedManagementSteps extends BaseClass {
                 "Bed Master page did not load. Current URL: " + getApplnUrl());
     }
 
-    @When("User enters Bed Master search filters and clicks Search")
-    public void user_enters_bed_master_search_filters_and_clicks_search() {
-        initialBedMasterRowCount = masterPage().getResultRowCount();
-        List<String> existingBedNames = masterPage().getColumnValuesByHeader("Bed Name");
-
-        if (!existingBedNames.isEmpty()) {
-            appliedBedNameFilter = existingBedNames.get(0);
-        } else {
-            appliedBedNameFilter = "QA-Filter-" + TestDataGenerator.postalCode();
+    @When("User searches Bed Master using a partial substring of the created Bed Name")
+    public void user_searches_bed_master_using_a_partial_substring_of_the_created_bed_name() {
+        Assert.assertNotNull(createdBedName, "Expected createdBedName to be stored in scenario context.");
+        String currentMasterLocation = masterPage().getSelectedLocationText();
+        if (createdBedLocation != null && !createdBedLocation.isEmpty()
+                && !currentMasterLocation.isEmpty()
+                && !createdBedLocation.equalsIgnoreCase(currentMasterLocation)) {
+            masterPage().selectLocation(createdBedLocation);
         }
-
-        masterPage().enterBedName(appliedBedNameFilter);
+        partialBedSearchQuery = createdBedName.substring(0, Math.min(3, createdBedName.length()));
+        System.out.println("[BedManagement] Searching Bed Master with partial Bed Name='" + partialBedSearchQuery
+                + "' at location='" + masterPage().getSelectedLocationText() + "'");
+        // Selective filter: enter only the partial Bed Name substring, leaving optional filters blank
+        masterPage().enterBedName(partialBedSearchQuery);
         masterPage().clickSearch();
     }
 
-    @Then("Bed Master search results should match the applied filter")
-    public void bed_master_search_results_should_match_the_applied_filter() {
-        List<String> rows = masterPage().getAllTableRowsText();
-        if (rows.isEmpty()) {
-            Assert.assertTrue(masterPage().isEmptyStateDisplayed() || masterPage().getResultRowCount() == 0,
-                    "Expected empty table state when no beds match filter '" + appliedBedNameFilter + "'.");
-        } else {
-            String expectedLower = appliedBedNameFilter.trim().toLowerCase(Locale.ROOT);
-            for (String rowText : rows) {
-                Assert.assertTrue(rowText.toLowerCase(Locale.ROOT).contains(expectedLower),
-                        "Filtered Bed Master row did not match Bed Name filter '" + appliedBedNameFilter
-                                + "'. Actual row: " + rowText);
-            }
-            if (initialBedMasterRowCount > 0) {
-                Assert.assertTrue(rows.size() <= initialBedMasterRowCount,
-                        "Expected filtered row count (" + rows.size()
-                                + ") not to exceed initial row count (" + initialBedMasterRowCount + ").");
-            }
+    @Then("Created bed should appear in the Bed Master partial search results")
+    public void created_bed_should_appear_in_the_bed_master_partial_search_results() {
+        boolean found = masterPage().waitForBedPresentInTable(createdBedName);
+        Assert.assertTrue(found,
+                "Expected created bed '" + createdBedName + "' to appear when searching by partial substring '"
+                        + partialBedSearchQuery + "'. Actual rows: " + masterPage().getAllTableRowsText());
+
+        String expectedLower = partialBedSearchQuery.trim().toLowerCase(Locale.ROOT);
+        for (String rowText : masterPage().getAllTableRowsText()) {
+            Assert.assertTrue(rowText.toLowerCase(Locale.ROOT).contains(expectedLower),
+                    "Filtered Bed Master row did not match partial Bed Name filter '" + partialBedSearchQuery
+                            + "'. Actual row: " + rowText);
         }
     }
 
@@ -229,5 +314,20 @@ public class BedManagementSteps extends BaseClass {
                 "Expected Room Type filter to reset after Clear, but was: " + masterPage().getSelectedRoomTypeText());
         Assert.assertTrue(masterPage().isDropdownResetToDefault(masterPage().getSelectedRoomText()),
                 "Expected Room filter to reset after Clear, but was: " + masterPage().getSelectedRoomText());
+    }
+
+    @When("User deletes the created bed from Bed Master and confirms deletion")
+    public void user_deletes_the_created_bed_from_bed_master_and_confirms_deletion() {
+        Assert.assertNotNull(createdBedName, "Expected createdBedName to be present for post-test cleanup.");
+        boolean removed = masterPage().deleteBedAndVerifyRemoved(createdBedName);
+        Assert.assertTrue(removed,
+                "Expected created bed '" + createdBedName + "' to be deleted after confirming deletion prompt.");
+        pendingCleanupBedName = null;
+    }
+
+    @Then("Deleted bed should be removed from the Bed Master table")
+    public void deleted_bed_should_be_removed_from_the_bed_master_table() {
+        Assert.assertFalse(masterPage().isBedPresentInTable(createdBedName),
+                "Deleted test bed '" + createdBedName + "' is still visible in the Bed Master table.");
     }
 }
