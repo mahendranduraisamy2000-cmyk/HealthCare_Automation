@@ -165,7 +165,6 @@ Feature: Physician Management
     Then Duplicate Physician creation should be rejected
     And A second Physician record with the same details should not be created
 
-  # ==================== Provider Details Tab Scenarios ====================
 
   @Sanity @Regression @PY012
   Scenario: Create Physician with complete Provider Details and verify saved data persists on Edit
@@ -224,7 +223,6 @@ Feature: Physician Management
     And User clicks Cancel on Physician page
     Then User should navigate away from Create Physician page without creating Physician
 
-  # ==================== Add Insurance Company Tab Scenarios ====================
 
   @Sanity @Regression @PY017
   Scenario: Create Physician with Insurance Company mapping and verify saved data persists on Edit

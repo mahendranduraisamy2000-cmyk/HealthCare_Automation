@@ -22,7 +22,7 @@ import net.datafaker.Faker;
  * optional fields, verifies partial-string Bed Name search on Bed Master, and
  * performs post-test cleanup for any bed created during test execution.</p>
  */
-public class BedManagementSteps extends BaseClass {
+public class TC016_BedManagementSteps extends BaseClass {
 
     private static final Faker FAKER = new Faker(Locale.ENGLISH);
 

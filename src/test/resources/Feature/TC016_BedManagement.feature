@@ -30,14 +30,17 @@ Feature: Bed Management - Create New Bed, Create Room Modal, and Bed Master
     When User navigates to the Create New Bed page
     And User opens the Create Room modal from the Room Name dropdown
     Then Create Room modal should be displayed
-    When User fills and submits a unique room in the Create Room modal with charge "250", building "Tower A", wing "East", and floor "2"
+    When User fills and submits a dynamically generated room in the Create Room modal with charge "250" and selective optional fields
     Then Create Room modal should close without refreshing the Create New Bed page
     And Newly created room should appear in the Room Name dropdown options without page refresh
 
   @BM004
-  Scenario: Verify Bed Master Search and Clear buttons filter and reset fields cleanly
-    When User navigates to the Bed Master page
-    And User enters Bed Master search filters and clicks Search
-    Then Bed Master search results should match the applied filter
+  Scenario: Verify Bed Master partial Search, Clear reset, and post-test Delete cleanup for a dynamically created bed
+    When User creates a new bed with a dynamically generated Bed Name
+    And User navigates to the Bed Master page
+    And User searches Bed Master using a partial substring of the created Bed Name
+    Then Created bed should appear in the Bed Master partial search results
     When User clicks Clear on Bed Master page
     Then Bed Master filter fields and results should be reset cleanly
+    When User deletes the created bed from Bed Master and confirms deletion
+    Then Deleted bed should be removed from the Bed Master table
