@@ -1,5 +1,9 @@
 package com.egypt.step;
 
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
 import org.testng.Assert;
 
 import com.egypt.page.LoginPage;
@@ -9,13 +13,34 @@ import com.egypt.utills.BaseClass;
 import com.egypt.utills.ConfigReader;
 
 import io.cucumber.java.en.*;
+import net.datafaker.Faker;
 
 public class TC001_Login_StepDefination extends BaseClass {
+
+	private static final Faker FAKER = new Faker(Locale.ENGLISH);
+	private final Map<String, String> fakerCache = new HashMap<>();
 
 	LoginPage loginPage;
 	static String invalidPasswordError;
 	String patientTabPlaceholder;
 	String staffTabPlaceholder;
+
+	private String resolveData(String value) {
+		if (value == null) return "";
+		if (value.startsWith("${faker.") && value.endsWith("}")) {
+			return fakerCache.computeIfAbsent(value, k -> {
+				switch (k) {
+					case "${faker.password}":
+						return "Qa@" + FAKER.internet().password(8, 12, true, false, true);
+					case "${faker.username}":
+						return ("user" + FAKER.number().digits(6)).toLowerCase();
+					default:
+						return value;
+				}
+			});
+		}
+		return resolve(value);
+	}
 
 	@Given("User launches the application login page")
 	public void user_launches_the_application_login_page() {
@@ -166,7 +191,7 @@ public class TC001_Login_StepDefination extends BaseClass {
 	@When("User enters a password {string}")
 	public void user_enters_a_password(String pass) {
 		loginPage = new LoginPage(driver);
-		loginPage.enterPassword(resolve(pass));
+		loginPage.enterPassword(resolveData(pass));
 	}
 
 	@When("User clicks the password visibility icon")
@@ -244,10 +269,10 @@ public class TC001_Login_StepDefination extends BaseClass {
 		loginPage.clickForgotPasswordLink();
 	}
 
-	@When("User clicks the Initialize Account link")
-	public void user_clicks_the_initialize_account_link() {
+	@When("User clicks the Register link")
+	public void user_clicks_the_register_link() {
 		loginPage = new LoginPage(driver);
-		loginPage.clickInitializeAccountLink();
+		loginPage.clickRegisterLink();
 	}
 
 	@Then("User should navigate to the page containing {string}")

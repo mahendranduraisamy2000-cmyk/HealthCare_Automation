@@ -46,7 +46,7 @@ Feature: Login
 
   @TC08
   Scenario: Show and hide password
-    When User enters a password "SecretPass@123"
+    When User enters a password "${faker.password}"
     And User clicks the password visibility icon
     Then the password should be visible
     When User clicks the password visibility icon again
@@ -82,9 +82,9 @@ Feature: Login
     Then User should navigate to the page containing "/forgot-password"
 
   @TC14
-  Scenario: Navigate to Initialize Account page
-    When User clicks the Initialize Account link
-    Then User should navigate to the page containing "registerdotLab.jsp"
+  Scenario: Navigate to Register page
+    When User clicks the Register link
+    Then User should navigate to the page containing "/companyregistration"
 
   @TC15
   Scenario: Dismiss error alert banner
@@ -107,7 +107,7 @@ Feature: Login
   @TC18
   Scenario: Show and hide password on Patient Portal
     When User selects Patient Portal
-    And User enters a password "SecretPass@123"
+    And User enters a password "${faker.password}"
     And User clicks the password visibility icon
     Then the password should be visible
     When User clicks the password visibility icon again

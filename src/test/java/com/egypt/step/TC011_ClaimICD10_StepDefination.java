@@ -8,7 +8,7 @@ import com.egypt.utills.BaseClass;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-public class TC003_ClaimICD10_StepDefination extends BaseClass {
+public class TC011_ClaimICD10_StepDefination extends BaseClass {
 
 	private ClaimICD10Page claimICD10Page;
 	private String lastFeedback = "";

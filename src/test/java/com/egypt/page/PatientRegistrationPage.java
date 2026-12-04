@@ -509,7 +509,7 @@ public class PatientRegistrationPage extends BaseClass {
     }
 
     public boolean isSelectPatientClubDisabled() {
-        String cls = webdriverWait(10, selectPatientClubSelect).getAttribute("class");
+        String cls = webdriverWait(10, selectPatientClubSelect).getDomAttribute("class");
         return cls != null && cls.contains("ant-select-disabled");
     }
 
@@ -643,7 +643,7 @@ public class PatientRegistrationPage extends BaseClass {
     public void waitForCountryFormatReady() {
         new WebDriverWait(driver, Duration.ofSeconds(25))
             .until(d -> {
-                String ph = regNid.getAttribute("placeholder");
+                String ph = regNid.getDomAttribute("placeholder");
                 return ph != null && ph.contains("-");
             });
     }
@@ -680,11 +680,14 @@ public class PatientRegistrationPage extends BaseClass {
 
     public void waitForLocationDropdownEnabled() {
         new WebDriverWait(driver, Duration.ofSeconds(35))
-            .until(d -> !regLocationSelect.getAttribute("class").contains("ant-select-disabled"));
+            .until(d -> {
+                String cls = regLocationSelect.getDomAttribute("class");
+                return cls != null && !cls.contains("ant-select-disabled");
+            });
     }
 
     public boolean isPhysicianDropdownDisabled() {
-        String cls = webdriverWait(10, regPhysicianSelect).getAttribute("class");
+        String cls = webdriverWait(10, regPhysicianSelect).getDomAttribute("class");
         return cls != null && cls.contains("ant-select-disabled");
     }
 
@@ -985,7 +988,7 @@ public class PatientRegistrationPage extends BaseClass {
         String xpath = "//input[@id='whatsappNo' or @name='whatsappNo' or contains(translate(@id,'WHATSAPP','whatsapp'),'whatsapp') or contains(translate(@placeholder,'WHATSAPP','whatsapp'),'whatsapp')]";
         List<WebElement> inputs = driver.findElements(By.xpath(xpath));
         for (WebElement el : inputs) {
-            String type = el.getAttribute("type");
+            String type = el.getDomAttribute("type");
             if (el.isDisplayed() && !"radio".equalsIgnoreCase(type)) {
                 return true;
             }
