@@ -45,6 +45,7 @@ public class OfficeLocationPage extends BaseClass {
     private static final String CONTINUE_BTN = "//button[@type='submit' and normalize-space()='Continue']";
     private static final String CLEAR_BTN = "//button[normalize-space()='Clear']";
     private static final String CREATE_LOCATION_BTN = "//button[normalize-space()='Create Location']";
+    private static final String CREATE_ANOTHER_BTN = "//button[contains(normalize-space(),'Create Another')]";
     private static final String BACK_TO_EDIT_BTN = "//button[normalize-space()='Back to Edit']";
     private static final String SUBMIT_BTN = "//button[@type='submit' and normalize-space()='Submit']";
     private static final String MODIFY_CONFIRM_BTN = "//button[contains(@class,'ant-btn-primary') and not(@type='submit') and not(contains(normalize-space(),'Back'))]";
@@ -321,21 +322,110 @@ public class OfficeLocationPage extends BaseClass {
         }
     }
 
+    private void enterAntDatePicker(WebElement input, String value) {
+        String uiDate = value;
+        String isoTitle = value;
+        if (value != null && value.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            String[] p = value.split("-");
+            uiDate = p[1] + "/" + p[2] + "/" + p[0];
+        } else if (value != null && value.matches("\\d{2}/\\d{2}/\\d{4}")) {
+            String[] p = value.split("/");
+            isoTitle = p[2] + "-" + p[0] + "-" + p[1];
+        }
+        scrollElementToCenter(input);
+        type(input, uiDate);
+        By exactCell = By.xpath(
+                "//div[contains(@class,'ant-picker-dropdown') and not(contains(@class,'ant-picker-dropdown-hidden'))]//td[contains(@class,'ant-picker-cell') and @title='"
+                        + isoTitle + "']");
+        try {
+            WebElement cell = explicitWaitDriver(3).until(d -> {
+                List<WebElement> list = d.findElements(exactCell);
+                return list.isEmpty() ? null : list.get(0);
+            });
+            String cls = cell.getDomAttribute("class");
+            if (cls != null && cls.contains("ant-picker-cell-disabled")) {
+                input.sendKeys(Keys.ESCAPE);
+            } else {
+                jsClick(cell);
+            }
+        } catch (Exception ignored) {
+            input.sendKeys(Keys.TAB);
+        }
+        try {
+            explicitWaitDriver(2).until(d -> d.findElements(By.xpath(
+                    "//div[contains(@class,'ant-picker-dropdown') and not(contains(@class,'ant-picker-dropdown-hidden'))]"))
+                    .isEmpty());
+        } catch (Exception ignored) {
+        }
+    }
+
     public void enterLicenseIssueDate(String value) {
-        // TAB (not ENTER) - ENTER would submit the whole form
-        type(licenseIssueDate, value);
-        licenseIssueDate.sendKeys(Keys.TAB);
+        enterAntDatePicker(licenseIssueDate, value);
     }
 
     public void enterLicenseExpiryDate(String value) {
-        type(licenseExpiryDate, value);
-        licenseExpiryDate.sendKeys(Keys.TAB);
+        enterAntDatePicker(licenseExpiryDate, value);
     }
 
-    /** Ant Design searchable select: type the option and press Enter. */
+    /** Ant Design searchable select: scroll to center, open, type and pick the matching option. */
     public void selectGovernorate(String value) {
-        elementClick(governorate);
-        sendKeysAndEnter(governorate, value);
+        scrollElementToCenter(governorate);
+        try {
+            elementClick(governorate);
+        } catch (Exception e) {
+            jsClick(governorate);
+        }
+        governorate.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
+        elementSendKeys(governorate, value);
+        By optLoc = By.xpath(
+                "//div[contains(@class,'ant-select-dropdown') and not(contains(@class,'ant-select-dropdown-hidden'))]//div[contains(@class,'ant-select-item-option') and (@title='"
+                        + value + "' or @title='" + value + " Governorate' or contains(@title,'" + value + "'))]");
+        try {
+            WebElement opt = explicitWaitDriver(5).until(d -> {
+                List<WebElement> list = d.findElements(optLoc);
+                return list.isEmpty() ? null : list.get(0);
+            });
+            jsClick(opt);
+        } catch (Exception e) {
+            governorate.sendKeys(Keys.ENTER);
+        }
+        waitForAntSpinnersToDisappear();
+    }
+
+    public void clickCreateAnother() {
+        WebElement btn = waitFor(CREATE_ANOTHER_BTN);
+        safeClickBtn(btn);
+        webdriverWait(explicitWait(), facilityName);
+        waitForAntSpinnersToDisappear();
+    }
+
+    /** Extracts the displayed Governorate value from the Location Details View tab (Ant Descriptions or text). */
+    public String getViewGovernorateText() {
+        List<WebElement> cells = driver.findElements(By.xpath(
+                "//th[contains(translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'governorate')]/following-sibling::td[1]"
+                        + " | //span[contains(@class,'ant-descriptions-item-label') and contains(translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'governorate')]/following-sibling::span[contains(@class,'ant-descriptions-item-content')][1]"
+                        + " | //*[contains(@class,'ant-descriptions-item')][.//*[contains(translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'governorate')]]//*[contains(@class,'ant-descriptions-item-content')]"));
+        for (WebElement cell : cells) {
+            String txt = cell.getText().trim();
+            if (!txt.isEmpty()) {
+                return txt;
+            }
+        }
+        String text = getActiveTabText();
+        String[] lines = text.split("\\r?\\n");
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.equalsIgnoreCase("Governorate") && i + 1 < lines.length) {
+                return lines[i + 1].trim();
+            }
+            if (line.toLowerCase().contains("governorate")) {
+                String rest = line.replaceFirst("(?i).*governorate\\s*:?\\s*", "").trim();
+                if (!rest.isEmpty()) {
+                    return rest;
+                }
+            }
+        }
+        return "";
     }
 
     public String getFieldValue(String key) {
@@ -361,25 +451,35 @@ public class OfficeLocationPage extends BaseClass {
     }
 
     // ---------- Create wizard buttons ----------
+    private void safeClickBtn(WebElement btn) {
+        scrollElementToCenter(btn);
+        try {
+            elementClick(btn);
+        } catch (Exception e) {
+            jsClick(btn);
+        }
+    }
+
     public void clickContinue() {
-        elementClick(continueBtn);
+        safeClickBtn(continueBtn);
     }
 
     public void clickClear() {
-        elementClick(clearBtn);
+        safeClickBtn(clearBtn);
     }
 
     public void clickCreateLocationBtn() {
-        elementClick(createLocationBtn);
+        safeClickBtn(createLocationBtn);
     }
 
     public void doubleClickCreateLocationBtn() {
         webdriverWait(explicitWait(), createLocationBtn);
+        scrollElementToCenter(createLocationBtn);
         doubleClick(createLocationBtn);
     }
 
     public void clickBackToEdit() {
-        elementClick(backToEditBtn);
+        safeClickBtn(backToEditBtn);
     }
 
     // ---------- Search ----------
@@ -391,22 +491,32 @@ public class OfficeLocationPage extends BaseClass {
         type(searchCity, value);
     }
 
-    /** Search Governorate is a non-searchable Ant select: open it and click the option. */
+    /** Search Governorate Ant select: open, type to filter if searchable, and click matching option. */
     public void selectSearchGovernorate(String value) {
-        // Options are virtualised (only ~8 rendered) - scroll with ARROW_DOWN until the option is rendered
-        elementClick(searchGovernorate);
-        String option = "//div[contains(@class,'ant-select-dropdown')]//div[contains(@class,'ant-select-item-option') and (@title='"
-                + value + "' or @title='" + value + " Governorate')]";
-        for (int i = 0; i < 60 && !isPresent(option); i++) {
-            driver.switchTo().activeElement().sendKeys(Keys.ARROW_DOWN);
+        scrollElementToCenter(searchGovernorate);
+        safeClickBtn(searchGovernorate);
+        List<WebElement> inputs = driver.findElements(By.id("stateCode"));
+        if (!inputs.isEmpty() && !"true".equalsIgnoreCase(getDomProperty(inputs.get(0), "readOnly"))) {
+            inputs.get(0).sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
+            inputs.get(0).sendKeys(value);
         }
-        jsClick(waitFor(option));
-        waitForSeconds();
+        String option = "//div[contains(@class,'ant-select-dropdown') and not(contains(@class,'ant-select-dropdown-hidden'))]//div[contains(@class,'ant-select-item-option') and (@title='"
+                + value + "' or @title='" + value + " Governorate' or contains(@title,'" + value + "'))]";
+        WebElement opt = waitFor(option);
+        jsClick(opt);
+        waitForAntSpinnersToDisappear();
     }
 
     public void clickSearchAgain() {
-        elementClick(searchAgainBtn);
-        waitForSeconds();
+        safeClickBtn(searchAgainBtn);
+        waitForAntSpinnersToDisappear();
+        try {
+            explicitWaitDriver(10).until(d -> d.findElements(By.cssSelector(".ant-spin-spinning")).isEmpty()
+                    && (!d.findElements(By.xpath(RESULT_ROWS)).isEmpty()
+                            || !d.findElements(By.xpath(NO_DATA)).isEmpty()
+                            || !d.findElements(By.xpath(RESULT_COUNT)).isEmpty()));
+        } catch (Exception ignored) {
+        }
     }
 
     public int getResultCount() {
@@ -423,35 +533,35 @@ public class OfficeLocationPage extends BaseClass {
     }
 
     public void clickView() {
-        elementClick(rowViewBtn);
+        safeClickBtn(rowViewBtn);
         waitFor(String.format(TAB, "Location Details"));
     }
 
     public void clickEdit() {
-        elementClick(rowEditBtn);
+        safeClickBtn(rowEditBtn);
         webdriverWait(explicitWait(), submitBtn);
     }
 
     // ---------- View / Modify ----------
     public boolean isViewPageDisplayed() {
-        waitForSeconds();
+        waitForAntSpinnersToDisappear();
         return isPresent(VIEW_HEADER) || getApplnUrl().matches(".*/location/\\d+$");
     }
 
     public void clickModify() {
-        elementClick(modifyBtn);
+        safeClickBtn(modifyBtn);
         webdriverWait(explicitWait(), submitBtn);
     }
 
     /** Modify wizard: Edit Details -> Submit -> Confirm (Review changes) -> confirm button -> Complete (Changes saved). */
     public void clickSubmit() {
-        elementClick(submitBtn);
-        waitForSeconds();
+        safeClickBtn(submitBtn);
+        waitForAntSpinnersToDisappear();
         List<WebElement> confirmButtons = driver.findElements(By.xpath(MODIFY_CONFIRM_BTN));
         for (WebElement btn : confirmButtons) {
             if (displayedMethod(btn)) {
-                elementClick(btn);
-                waitForSeconds();
+                safeClickBtn(btn);
+                waitForAntSpinnersToDisappear();
                 break;
             }
         }

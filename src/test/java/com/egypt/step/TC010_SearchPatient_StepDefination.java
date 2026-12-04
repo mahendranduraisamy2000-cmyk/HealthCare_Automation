@@ -13,7 +13,7 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-public class TC003_SearchPatient_StepDefination extends BaseClass {
+public class TC010_SearchPatient_StepDefination extends BaseClass {
 
     private LoginPage loginPage;
     private SearchPatientPage searchPatientPage;

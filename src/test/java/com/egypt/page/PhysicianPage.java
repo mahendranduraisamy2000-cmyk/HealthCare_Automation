@@ -1,11 +1,14 @@
 package com.egypt.page;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.ElementClickInterceptedException;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -36,16 +39,38 @@ public class PhysicianPage extends BaseClass {
     private static final String SUBMIT_BTN = "//button[@type='submit' and normalize-space()='Submit']";
     private static final String FINAL_SUBMISSION_BTN = "//button[normalize-space()='Final Submission']";
     private static final String CLEAR_BTN = "//button[normalize-space()='Clear']";
+    private static final String CANCEL_BTN = "//button[normalize-space()='Cancel']";
     private static final String FILE_INPUTS = "//input[@type='file']";
     private static final String FIELD_ERROR = "//input[@id='%s']/ancestor::div[contains(concat(' ',normalize-space(@class),' '),' ant-form-item ')][1]//div[contains(@class,'ant-form-item-explain-error')]";
     private static final String ALL_ERRORS = "//div[contains(@class,'ant-form-item-explain-error')][normalize-space()!='']";
     private static final String TOAST_MESSAGE = "//div[contains(@class,'ant-message-notice') or contains(@class,'ant-notification-notice')]";
     private static final String SUCCESS_BANNER = "//*[contains(normalize-space(),'created successfully') or contains(normalize-space(),'Created Successfully') or contains(normalize-space(),'saved successfully') or contains(normalize-space(),'Physician created')]";
 
-    // ---------- Insurance Company tab ----------
+    // ---------- Provider Details & Insurance Company tabs ----------
     private static final String ACTIVE_PANE = "//div[contains(@class,'ant-tabs-tabpane-active')]";
+    private static final String PROVIDER_DETAILS_HEADING = ACTIVE_PANE + "//*[contains(normalize-space(),'Provider Identification & Billing Numbers')]";
     private static final String INSURANCE_SELECT_BOX = ACTIVE_PANE + "//div[contains(@class,'ant-select-selector')]";
     private static final String INSURANCE_ROW_INPUTS = ACTIVE_PANE + "//table//tbody/tr[1]//input";
+    private static final String INSURANCE_ROWS = ACTIVE_PANE + "//table//tbody/tr[.//input]";
+    private static final String ADD_MORE_INSURANCE_BTN = ACTIVE_PANE + "//button[contains(normalize-space(),'Add More')]";
+    private static final String VIEW_INSURANCE_COMPANIES_BTN = ACTIVE_PANE + "//button[contains(normalize-space(),'View Insurance Companies')]";
+    private static final String MODAL_OR_DRAWER = "//div[contains(@class,'ant-modal-content') or contains(@class,'ant-drawer-content')]";
+
+    /** Provider Details text inputs: logical key -> {placeholder, label keyword}. */
+    private static final Map<String, String[]> PROVIDER_FIELDS = new LinkedHashMap<>();
+    static {
+        PROVIDER_FIELDS.put("ein", new String[] { "EIN", "Employer Identification No" });
+        PROVIDER_FIELDS.put("medicareNo", new String[] { "Medicare No", "Medicare No" });
+        PROVIDER_FIELDS.put("taxonomyCode", new String[] { "Taxonomy Code", "Taxonomy code" });
+        PROVIDER_FIELDS.put("bcbsNo", new String[] { "BCBS No", "Blue Cross/Blue Shield No" });
+        PROVIDER_FIELDS.put("medicaidNo", new String[] { "Medicaid No", "Medicaid No" });
+        PROVIDER_FIELDS.put("upinNo", new String[] { "UPIN No", "UPIN No" });
+        PROVIDER_FIELDS.put("tricareNo", new String[] { "Tricare/Champus No", "Tricare/Champus No" });
+        PROVIDER_FIELDS.put("cliaNo", new String[] { "CLIA No", "CLIA No" });
+        PROVIDER_FIELDS.put("specialtyLicenceNo", new String[] { "Specialty Licence No", "Specialty Licence No" });
+        PROVIDER_FIELDS.put("anesthesiaLicenceNo", new String[] { "Anesthesia Licence No", "Anesthesia Licence No" });
+        PROVIDER_FIELDS.put("dentistLicenceNo", new String[] { "Dentist Licence No", "Dentist Licence No" });
+    }
 
     // ---------- Search / Modify / Modal ----------
     private static final String SEARCH_BTN = "//button[@type='submit' and normalize-space()='Search']";
@@ -81,6 +106,7 @@ public class PhysicianPage extends BaseClass {
         MANDATORY_MESSAGES.put("password", "Password is required");
     }
 
+    private static String latestToast = "";
     private WebDriver driver;
     private String lastToast = "";
 
@@ -128,8 +154,22 @@ public class PhysicianPage extends BaseClass {
         return !elements.isEmpty() && displayedMethod(elements.get(0));
     }
 
+    private void scrollToCenter(WebElement element) {
+        ((JavascriptExecutor) driver).executeScript(
+                "arguments[0].scrollIntoView({behavior: 'instant', block: 'center', inline: 'nearest'});", element);
+    }
+
+    private void safeClick(WebElement element) {
+        scrollToCenter(element);
+        try {
+            elementClick(element);
+        } catch (ElementClickInterceptedException e) {
+            jsClick(element);
+        }
+    }
+
     private void clearAndType(WebElement element, String value) {
-        scrollDownAndScrollUp(false, element);
+        scrollToCenter(element);
         element.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
         if (value != null && !value.isEmpty()) {
             elementSendKeys(element, value);
@@ -157,8 +197,7 @@ public class PhysicianPage extends BaseClass {
 
     public void switchToTab(String tabName) {
         WebElement tab = waitFor(String.format(TAB, tabName));
-        scrollDownAndScrollUp(false, tab);
-        elementClick(tab);
+        safeClick(tab);
         waitForSeconds();
     }
 
@@ -167,7 +206,7 @@ public class PhysicianPage extends BaseClass {
     public void clearMandatoryFields() {
         for (String id : MANDATORY_TEXT_FIELDS) {
             WebElement field = findLocatorById(id);
-            scrollDownAndScrollUp(false, field);
+            scrollToCenter(field);
             field.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
         }
     }
@@ -186,16 +225,14 @@ public class PhysicianPage extends BaseClass {
 
     public void selectRadioByLabel(String labelText) {
         WebElement radio = waitFor(String.format(RADIO_BY_LABEL, labelText));
-        scrollDownAndScrollUp(false, radio);
-        elementClick(radio);
+        safeClick(radio);
     }
 
     /** Opens an Ant Design Select by input id and clicks the matching option (supports code mapping for Governorate). */
     public void selectDropdownByText(String id, String text) {
         String target = "stateCode".equals(id) ? GOVERNORATE_CODES.getOrDefault(text, text) : text;
         WebElement box = waitFor(String.format(SELECT_BOX, id));
-        scrollDownAndScrollUp(false, box);
-        elementClick(box);
+        safeClick(box);
 
         // If the select is searchable (not readonly), type to filter
         WebElement input = findLocatorById(id);
@@ -232,8 +269,7 @@ public class PhysicianPage extends BaseClass {
     /** Selects the first non-placeholder option of an Ant Design Select. */
     public void selectFirstValidOption(String id) {
         WebElement box = waitFor(String.format(SELECT_BOX, id));
-        scrollDownAndScrollUp(false, box);
-        elementClick(box);
+        safeClick(box);
         List<WebElement> options = driver.findElements(By.xpath(VISIBLE_OPTIONS));
         for (WebElement opt : options) {
             String title = opt.getDomAttribute("title");
@@ -267,8 +303,7 @@ public class PhysicianPage extends BaseClass {
     /** Adds an Insurance Company mapping row on the Add Insurance Company tab. */
     public void addInsuranceCompanyMapping(String companyName, String groupId, String providerId, String medicarePercent, String grade) {
         WebElement selectBox = waitFor(INSURANCE_SELECT_BOX);
-        scrollDownAndScrollUp(false, selectBox);
-        elementClick(selectBox);
+        safeClick(selectBox);
 
         String optionXpath = VISIBLE_OPTIONS + "[contains(@title,'" + companyName + "') or contains(normalize-space(),'" + companyName + "')]";
         List<WebElement> opts = driver.findElements(By.xpath(optionXpath));
@@ -296,8 +331,7 @@ public class PhysicianPage extends BaseClass {
 
     /** Clicks Clear button on Create Physician page. */
     public void clickClear() {
-        scrollDownAndScrollUp(false, clearBtn);
-        elementClick(clearBtn);
+        safeClick(clearBtn);
         waitForSeconds();
     }
 
@@ -328,11 +362,15 @@ public class PhysicianPage extends BaseClass {
     }
 
     private void clickAndCaptureToast(WebElement button) {
-        scrollDownAndScrollUp(false, button);
-        elementClick(button);
+        safeClick(button);
         lastToast = "";
+        latestToast = "";
         for (int i = 0; i < 20 && lastToast.isEmpty(); i++) {
             lastToast = getToastMessages();
+            if (!lastToast.isEmpty()) {
+                latestToast = lastToast;
+                break;
+            }
             try {
                 Thread.sleep(300);
             } catch (InterruptedException e) {
@@ -406,25 +444,32 @@ public class PhysicianPage extends BaseClass {
     }
 
     public String getLastToast() {
-        return lastToast;
+        return lastToast.isEmpty() ? latestToast : lastToast;
+    }
+
+    public static String getLatestToast() {
+        return latestToast;
     }
 
     public boolean isSuccessMessageDisplayed() {
-        String toast = lastToast.toLowerCase();
+        String toast = getLastToast().toLowerCase();
         return toast.contains("saved") || toast.contains("success") || toast.contains("created") || isVisible(SUCCESS_BANNER);
     }
 
     public boolean isPhysicianFoundInSearch(String firstName) {
+        return countPhysiciansInSearch(firstName) > 0;
+    }
+
+    public int countPhysiciansInSearch(String firstName) {
         openSearchPage();
-        enterText("firstName", firstName);
-        elementClick(waitFor(SEARCH_BTN));
-        waitForSeconds();
+        searchByFirstName(firstName);
+        int count = 0;
         for (WebElement row : driver.findElements(By.xpath(RESULT_ROWS))) {
             if (row.getText().contains(firstName)) {
-                return true;
+                count++;
             }
         }
-        return false;
+        return count;
     }
 
     public String getFieldValue(String id) {
@@ -478,5 +523,256 @@ public class PhysicianPage extends BaseClass {
 
     public boolean isCreatePageDisplayed() {
         return isVisible(CREATE_HEADER) && getApplnUrl().contains("/physician/create");
+    }
+
+    // ---------- Provider Details tab helpers ----------
+
+    public boolean isProviderDetailsTabDisplayed() {
+        return isVisible(PROVIDER_DETAILS_HEADING);
+    }
+
+    public List<String> getProviderFieldKeys() {
+        return new ArrayList<>(PROVIDER_FIELDS.keySet());
+    }
+
+    private WebElement findProviderInput(String key) {
+        String[] meta = PROVIDER_FIELDS.get(key);
+        if (meta == null) {
+            throw new IllegalArgumentException("Unknown Provider Details field key: " + key);
+        }
+        String byPlaceholder = ACTIVE_PANE + "//input[@placeholder='" + meta[0] + "']";
+        List<WebElement> found = driver.findElements(By.xpath(byPlaceholder));
+        if (!found.isEmpty()) {
+            return found.get(0);
+        }
+        String byLabel = ACTIVE_PANE + "//div[contains(@class,'ant-form-item')][.//label[contains(normalize-space(),'"
+                + meta[1] + "')]]//input";
+        return waitFor(byLabel);
+    }
+
+    private WebElement findSelectBoxByLabel(String labelKeyword) {
+        String xpath = ACTIVE_PANE + "//div[contains(@class,'ant-form-item')][.//label[contains(normalize-space(),'"
+                + labelKeyword + "')]]//div[contains(@class,'ant-select-selector')]";
+        return waitFor(xpath);
+    }
+
+    public void enterProviderField(String key, String value) {
+        clearAndType(findProviderInput(key), value);
+    }
+
+    public String getProviderFieldValue(String key) {
+        String val = getDomProperty(findProviderInput(key), "value");
+        return val == null ? "" : val.trim();
+    }
+
+    public void clearAllProviderFields() {
+        for (String key : PROVIDER_FIELDS.keySet()) {
+            clearAndType(findProviderInput(key), "");
+        }
+    }
+
+    private void waitForDropdownsClosed() {
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(3))
+                    .until(d -> d.findElements(By.xpath(VISIBLE_OPTIONS)).isEmpty());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void waitForDropdownOptions(String optionsXpath) {
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(5))
+                    .until(ExpectedConditions.presenceOfElementLocated(By.xpath(optionsXpath)));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void waitForDropdownOptions() {
+        waitForDropdownOptions(VISIBLE_OPTIONS);
+    }
+
+    public String selectFirstValidOptionByLabel(String labelKeyword) {
+        waitForDropdownsClosed();
+        WebElement box = findSelectBoxByLabel(labelKeyword);
+        safeClick(box);
+
+        String optionsXpath = VISIBLE_OPTIONS;
+        List<WebElement> inputs = box.findElements(By.xpath(".//input[@aria-controls]"));
+        if (!inputs.isEmpty()) {
+            String listId = inputs.get(0).getDomAttribute("aria-controls");
+            if (listId != null && !listId.isEmpty()) {
+                optionsXpath = "//*[@id='" + listId
+                        + "']/ancestor::div[contains(@class,'ant-select-dropdown')][1]//div[contains(@class,'ant-select-item-option')]";
+            }
+        }
+
+        waitForDropdownOptions(optionsXpath);
+        List<WebElement> opts = driver.findElements(By.xpath(optionsXpath));
+        if (opts.isEmpty()) {
+            opts = driver.findElements(By.xpath(VISIBLE_OPTIONS));
+        }
+
+        for (WebElement opt : opts) {
+            String title = opt.getDomAttribute("title");
+            String text = (title != null && !title.trim().isEmpty()) ? title.trim() : opt.getText().trim();
+            if (!text.isEmpty() && !text.equalsIgnoreCase("Select One") && !text.equalsIgnoreCase("SELECT")) {
+                jsClick(opt);
+                waitForDropdownsClosed();
+                String selected = getSelectedDropdownTextByLabel(labelKeyword);
+                return selected.isEmpty() ? text : selected;
+            }
+        }
+        driver.switchTo().activeElement().sendKeys(Keys.ESCAPE);
+        waitForDropdownsClosed();
+        return "";
+    }
+
+    public String getSelectedDropdownTextByLabel(String labelKeyword) {
+        String xpath = ACTIVE_PANE + "//div[contains(@class,'ant-form-item')][.//label[contains(normalize-space(),'"
+                + labelKeyword + "')]]//span[contains(@class,'ant-select-selection-item')]";
+        List<WebElement> items = driver.findElements(By.xpath(xpath));
+        if (items.isEmpty()) {
+            return "";
+        }
+        String text = items.get(0).getText().trim();
+        return (text.equalsIgnoreCase("Select One") || text.equalsIgnoreCase("SELECT")) ? "" : text;
+    }
+
+    public void clickCancel() {
+        WebElement cancelBtn = waitFor(CANCEL_BTN);
+        safeClick(cancelBtn);
+        waitForSeconds();
+    }
+
+    // ---------- Add Insurance Company tab helpers ----------
+
+    public int getInsuranceRowCount() {
+        return driver.findElements(By.xpath(INSURANCE_ROWS)).size();
+    }
+
+    public void clickAddMoreInsurance() {
+        WebElement btn = waitFor(ADD_MORE_INSURANCE_BTN);
+        safeClick(btn);
+    }
+
+    public void clickViewInsuranceCompanies() {
+        WebElement btn = waitFor(VIEW_INSURANCE_COMPANIES_BTN);
+        safeClick(btn);
+        waitForSeconds();
+    }
+
+    public boolean isModalOrDrawerDisplayed() {
+        return isVisible(MODAL_OR_DRAWER);
+    }
+
+    public void deleteInsuranceRow(int rowIndex) {
+        String rowXpath = "(" + INSURANCE_ROWS + ")[" + rowIndex + "]";
+        String deleteXpath = rowXpath + "//td[last()]//button | "
+                + rowXpath + "//td[last()]//*[contains(@class,'anticon-delete')]";
+        WebElement deleteBtn = waitFor(deleteXpath);
+        safeClick(deleteBtn);
+    }
+
+    public void addInsuranceCompanyMappingForRow(int rowIndex, String companyName, String groupId,
+            String providerId, String medicarePercent, String grade) {
+        String rowXpath = "(" + INSURANCE_ROWS + ")[" + rowIndex + "]";
+        WebElement selectBox = waitFor(rowXpath + "//div[contains(@class,'ant-select-selector')]");
+        safeClick(selectBox);
+        waitForDropdownOptions();
+
+        String optionXpath = VISIBLE_OPTIONS + "[contains(@title,'" + companyName
+                + "') or contains(normalize-space(),'" + companyName + "')]";
+        List<WebElement> opts = driver.findElements(By.xpath(optionXpath));
+        if (!opts.isEmpty()) {
+            jsClick(opts.get(0));
+        } else {
+            for (WebElement opt : driver.findElements(By.xpath(VISIBLE_OPTIONS))) {
+                String title = opt.getDomAttribute("title");
+                String text = (title != null && !title.trim().isEmpty()) ? title.trim() : opt.getText().trim();
+                if (!text.isEmpty() && !text.equalsIgnoreCase("Select One") && !text.equalsIgnoreCase("SELECT")) {
+                    jsClick(opt);
+                    break;
+                }
+            }
+        }
+
+        enterInsuranceRowField(rowIndex, "Group Id", groupId);
+        enterInsuranceRowField(rowIndex, "Provider Id", providerId);
+        enterInsuranceRowField(rowIndex, "%", medicarePercent);
+        enterInsuranceRowField(rowIndex, "Grade", grade);
+    }
+
+    private WebElement findInsuranceRowInput(int rowIndex, String placeholder) {
+        String rowXpath = "(" + INSURANCE_ROWS + ")[" + rowIndex + "]";
+        return waitFor(rowXpath + "//input[@placeholder='" + placeholder + "']");
+    }
+
+    public void enterInsuranceRowField(int rowIndex, String placeholder, String value) {
+        clearAndType(findInsuranceRowInput(rowIndex, placeholder), value);
+    }
+
+    public String getInsuranceRowFieldValue(int rowIndex, String placeholder) {
+        String val = getDomProperty(findInsuranceRowInput(rowIndex, placeholder), "value");
+        return val == null ? "" : val.trim();
+    }
+
+    public String getInsuranceRowSelectedCompany(int rowIndex) {
+        String rowXpath = "(" + INSURANCE_ROWS + ")[" + rowIndex + "]";
+        List<WebElement> items = driver.findElements(
+                By.xpath(rowXpath + "//span[contains(@class,'ant-select-selection-item')]"));
+        if (items.isEmpty()) {
+            return "";
+        }
+        String text = items.get(0).getText().trim();
+        return (text.equalsIgnoreCase("Select One") || text.equalsIgnoreCase("SELECT")) ? "" : text;
+    }
+
+    public String mapExactInsuranceCompanyForRow(int rowIndex, String companyName, String groupId,
+            String providerId, String medicarePercent, String grade) {
+        String rowXpath = "(" + INSURANCE_ROWS + ")[" + rowIndex + "]";
+        WebElement selectBox = waitFor(rowXpath + "//div[contains(@class,'ant-select-selector')]");
+        safeClick(selectBox);
+        waitForDropdownOptions();
+
+        List<WebElement> searchInputs = driver.findElements(By.xpath(rowXpath + "//input[@type='search' or @role='combobox']"));
+        if (!searchInputs.isEmpty() && !"true".equals(getDomProperty(searchInputs.get(0), "readOnly"))) {
+            WebElement searchInput = searchInputs.get(0);
+            searchInput.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
+            elementSendKeys(searchInput, companyName);
+            waitForAntSpinnersToDisappear();
+        }
+
+        String exactXpath = VISIBLE_OPTIONS + "[normalize-space(@title)='" + companyName
+                + "' or normalize-space()='" + companyName + "']";
+        String containsXpath = VISIBLE_OPTIONS + "[contains(@title,'" + companyName
+                + "') or contains(normalize-space(),'" + companyName + "')]";
+
+        List<WebElement> matches = driver.findElements(By.xpath(exactXpath));
+        if (matches.isEmpty()) {
+            matches = driver.findElements(By.xpath(containsXpath));
+        }
+        if (matches.isEmpty()) {
+            for (int i = 0; i < 120 && matches.isEmpty(); i++) {
+                driver.switchTo().activeElement().sendKeys(Keys.ARROW_DOWN);
+                matches = driver.findElements(By.xpath(exactXpath));
+                if (matches.isEmpty()) {
+                    matches = driver.findElements(By.xpath(containsXpath));
+                }
+            }
+        }
+
+        if (!matches.isEmpty()) {
+            jsClick(matches.get(0));
+        } else {
+            driver.switchTo().activeElement().sendKeys(Keys.ESCAPE);
+            return "";
+        }
+
+        enterInsuranceRowField(rowIndex, "Group Id", groupId);
+        enterInsuranceRowField(rowIndex, "Provider Id", providerId);
+        enterInsuranceRowField(rowIndex, "%", medicarePercent);
+        enterInsuranceRowField(rowIndex, "Grade", grade);
+
+        return getInsuranceRowSelectedCompany(rowIndex);
     }
 }

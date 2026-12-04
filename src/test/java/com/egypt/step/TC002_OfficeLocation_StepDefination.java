@@ -30,6 +30,7 @@ public class TC002_OfficeLocation_StepDefination extends BaseClass {
 	String createdFacility;
 	String searchedFacility;
 	String searchedCity;
+	String lastEnteredDiscount = "";
 	int recordCountBefore = -1;
 
 	private OfficeLocationPage page() {
@@ -220,6 +221,7 @@ public class TC002_OfficeLocation_StepDefination extends BaseClass {
 
 	@When("User enters discount {string} in the {string} field")
 	public void user_enters_discount_in_the_field(String discount, String field) {
+		lastEnteredDiscount = discount;
 		page().enterDiscount(field, discount);
 	}
 
@@ -476,8 +478,12 @@ public class TC002_OfficeLocation_StepDefination extends BaseClass {
 		boolean errorShown = page().isFieldErrorDisplayed("localMedicineDiscount")
 				|| page().isFieldErrorDisplayed("importedMedicineDiscount");
 		boolean stillOnForm = page().isOnCreateLocationPage();
-		Assert.assertTrue(errorShown && stillOnForm,
-				"Invalid discount was accepted without validation (Local='" + local + "', Imported='" + imported
+		// If a negative value like "-1" was attempted and the input stripped the '-' sign, negative entry was blocked
+		boolean negativeBlockedByInput = lastEnteredDiscount.startsWith("-")
+				&& !local.contains("-") && !imported.contains("-");
+		Assert.assertTrue((errorShown && stillOnForm) || negativeBlockedByInput,
+				"Invalid discount was accepted without validation (Attempted='" + lastEnteredDiscount
+						+ "', Local='" + local + "', Imported='" + imported
 						+ "', active step='" + page().getActiveStep() + "')");
 	}
 
@@ -608,5 +614,75 @@ public class TC002_OfficeLocation_StepDefination extends BaseClass {
 		boolean rejected = page().isFieldErrorDisplayed("facilityName");
 		boolean shownAsText = page().getFieldValue("facilityName").equals(value) || page().getPageText().contains(value);
 		Assert.assertTrue(rejected || shownAsText, "Script input was neither rejected nor displayed as plain text");
+	}
+
+	// ---------------- Bug-Fix Verification Steps (@ATC028 - @ATC031) ----------------
+
+	@When("User clicks Create Another")
+	public void user_clicks_create_another() {
+		page().clickCreateAnother();
+	}
+
+	@Then("Create Location form should be empty without previous location details")
+	public void create_location_form_should_be_empty_without_previous_location_details() {
+		Assert.assertTrue(page().isOnCreateLocationPage(),
+				"Expected Create Location page after clicking Create Another");
+		for (String field : List.of("facilityName", "firstName", "lastName", "address1", "city", "email")) {
+			String actual = page().getFieldValue(field);
+			Assert.assertEquals(actual, "",
+					"BUG 1 (Create Another retained previous value): Field '" + field + "' was pre-populated with '" + actual + "'");
+		}
+		String phone = page().getFieldValue("dayPhone").replace("+20", "").trim();
+		Assert.assertEquals(phone, "",
+				"BUG 1 (Create Another retained previous value): Day Phone was pre-populated with '" + phone + "'");
+	}
+
+	@When("User selects Create Governorate {string}")
+	public void user_selects_create_governorate(String governorate) {
+		page().selectGovernorate(governorate);
+	}
+
+	@Then("Create Governorate field should display Governorate name instead of numeric code")
+	public void create_governorate_field_should_display_governorate_name_instead_of_numeric_code() {
+		String displayed = page().getSelectedGovernorate().trim();
+		Assert.assertFalse(displayed.isEmpty(), "Create Governorate displayed empty value");
+		Assert.assertFalse(displayed.matches("\\d+"),
+				"BUG 2 (Numeric Governorate on Create): Expected Governorate name, but displayed numeric code '" + displayed + "'");
+		Assert.assertTrue(displayed.toLowerCase().contains("cairo"),
+				"Expected Governorate name containing 'Cairo', but displayed '" + displayed + "'");
+	}
+
+	@Then("View Location Details should display Governorate name instead of numeric code")
+	public void view_location_details_should_display_governorate_name_instead_of_numeric_code() {
+		Assert.assertTrue(page().isViewPageDisplayed(), "View Location page not displayed");
+		String govValue = page().getViewGovernorateText();
+		Assert.assertFalse(govValue.isEmpty(), "Governorate value not found on View Location Details tab");
+		Assert.assertFalse(govValue.matches("\\d+"),
+				"BUG 2 (Numeric Governorate on View): Expected Governorate name, but displayed numeric code '" + govValue + "'");
+	}
+
+	@Then("{string} input box should not allow entering values greater than 100")
+	public void input_box_should_not_allow_entering_values_greater_than_100(String discountKey) {
+		String actualVal = page().getFieldValue(discountKey).trim();
+		double numericVal = -1;
+		try {
+			numericVal = Double.parseDouble(actualVal);
+		} catch (NumberFormatException ignored) {
+		}
+		Assert.assertTrue(actualVal.isEmpty() || numericVal <= 100,
+				"BUG 3 (Reopened - Discount input allows > 100): Field '" + discountKey
+						+ "' input box accepted value '" + actualVal + "' instead of restricting typing above 100");
+	}
+
+	@Then("Filtered location records for Governorate {string} should be displayed")
+	public void filtered_location_records_for_governorate_should_be_displayed(String governorate) {
+		List<WebElement> rows = page().getResultRows();
+		Assert.assertFalse(rows.isEmpty(),
+				"BUG 5 (Governorate filter not working): No records returned when filtering by Governorate '" + governorate + "'");
+		for (WebElement row : rows) {
+			String txt = row.getText();
+			Assert.assertTrue(txt.toLowerCase().contains(governorate.toLowerCase()),
+					"BUG 5 (Governorate filter mismatch): Row did not match Governorate '" + governorate + "': " + txt);
+		}
 	}
 }

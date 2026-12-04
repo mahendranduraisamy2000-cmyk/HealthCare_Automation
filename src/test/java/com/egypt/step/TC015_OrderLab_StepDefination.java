@@ -33,7 +33,7 @@ import net.datafaker.Faker;
  * - Synthetic non-PII test data via Datafaker (net.datafaker.Faker for Java 17+).
  * - HIPAA Test Hygiene: never log raw patient names/PII in assertion messages (mask IDs as PID-****XXXX).
  */
-public class TC008_OrderLab_StepDefination extends BaseClass {
+public class TC015_OrderLab_StepDefination extends BaseClass {
 
     private static final Faker FAKER = new Faker(Locale.ENGLISH);
     private static final String DEFAULT_BASE_URL = "http://140.245.197.45:8080/ehb-QA";

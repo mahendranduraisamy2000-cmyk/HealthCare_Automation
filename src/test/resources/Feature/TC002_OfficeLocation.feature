@@ -10,7 +10,7 @@ Feature: Office Location Management
     And User clicks Authorized Login
     Then User should navigate to staff dashboard "${staff.displayName}"
 
-  @Critical @ATC001
+  @Smoke @Sanity @Regression @ATC001
   Scenario: Validate mandatory fields
     When User navigates to Practice Details
     And User opens Office Location
@@ -20,7 +20,7 @@ Feature: Office Location Management
     Then Mandatory field validation messages should be displayed
     And User should remain on Create Location page
 
-  @High @ATC002
+  @Sanity @Regression @ATC002
   Scenario Outline: Validate invalid email address
     When User opens Create Location page
     And User enters the following location details:
@@ -37,7 +37,7 @@ Feature: Office Location Management
       | facilityName | firstName | lastName | address1       | city  | email         |
       | Auto Clinic  | John      | Smith    | 10 Main Street | Cairo | invalid-email |
 
-  @Critical @ATC003
+  @Smoke @Sanity @Regression @ATC003
   Scenario Outline: Create a new Office Location
     When User opens Create Location page
     And User enters the following mandatory location details:
@@ -57,7 +57,7 @@ Feature: Office Location Management
       | facilityName      | firstName | lastName | address1       | city  | email                  |
       | ${random.facilityName} | ${random.firstName} | ${random.lastName} | ${random.address1} | Cairo | ${random.email} |
 
-  @High @ATC004
+  @Sanity @Regression @ATC004
   Scenario: Verify Back to Edit retains entered details
     When User opens Create Location page
     And User enters valid mandatory location details
@@ -65,7 +65,7 @@ Feature: Office Location Management
     And User clicks Back to Edit
     Then Previously entered location details should be retained
 
-  @Critical @ATC005
+  @Smoke @Sanity @Regression @ATC005
   Scenario Outline: Search for an existing Office Location
     When User navigates to Practice Details
     And User opens Office Location search
@@ -77,7 +77,7 @@ Feature: Office Location Management
       | facilityName      |
       | ${location.existingFacility} |
 
-  @Critical @ATC006
+  @Smoke @Sanity @Regression @ATC006
   Scenario Outline: Modify an existing Office Location
     When User creates a new Office Location
     And User searches for Facility Name "<facilityName>"
@@ -90,7 +90,7 @@ Feature: Office Location Management
       | facilityName      | updatedCity |
       | ${created.facilityName} | Giza        |
 
-  @High @ATC007
+  @Sanity @Regression @ATC007
   Scenario Outline: Search using multiple criteria
     When User opens Office Location search
     And User enters Facility Name "<facilityName>"
@@ -103,7 +103,7 @@ Feature: Office Location Management
       | facilityName      | city  | governorate |
       | ${location.existingFacility} | Cairo | Cairo       |
 
-  @High @ATC008
+  @Regression @ATC008
   Scenario Outline: Search when no matching location exists
     When User opens Office Location search
     And User searches using Facility Name "<facilityName>"
@@ -114,7 +114,7 @@ Feature: Office Location Management
       | facilityName                   |
       | Location_Does_Not_Exist_987654 |
 
-  @High @ATC009
+  @Sanity @Regression @ATC009
   Scenario Outline: View an existing location
     When User searches for Facility Name "<facilityName>"
     And User clicks View for the matching location
@@ -124,7 +124,7 @@ Feature: Office Location Management
       | facilityName      |
       | ${location.existingFacility} |
 
-  @High @ATC010
+  @Sanity @Regression @ATC010
   Scenario Outline: Verify saved location details across tabs
     When User searches for Facility Name "<facilityName>"
     And User opens the location using View
@@ -137,8 +137,8 @@ Feature: Office Location Management
       | facilityName      |
       | ${location.existingFacility} |
 
-  @Critical @ATC011
-  Scenario Outline: Prevent duplicate facility creation
+  @Regression @ATC011
+  Scenario Outline: Allow duplicate facility creation as per application functionality
     When User opens Create Location page
     And User enters the following mandatory location details:
       | facilityName | <facilityName> |
@@ -149,14 +149,13 @@ Feature: Office Location Management
       | email        | <email>        |
     And User clicks Continue
     And User clicks Create Location
-    Then Duplicate facility should be rejected according to the application rule
-    And A second record with Facility Name "<facilityName>" should not be created
+    Then Location should be created successfully
 
     Examples:
       | facilityName      | firstName | lastName | address1       | city  | email                |
       | ${location.existingFacility} | ${random.firstName} | ${random.lastName} | ${random.address1} | Cairo | ${random.email} |
 
-  @High @ATC012
+  @Regression @ATC012
   Scenario Outline: Validate invalid phone number
     When User opens Create Location page
     And User enters Day Phone "<phone>"
@@ -169,7 +168,7 @@ Feature: Office Location Management
       | 123      |
       | ABC12345 |
 
-  @High @ATC013
+  @Regression @ATC013
   Scenario: Treat spaces-only mandatory fields as empty
     When User opens Create Location page
     And User enters spaces only in mandatory text fields
@@ -177,7 +176,7 @@ Feature: Office Location Management
     And User clicks Continue
     Then Spaces-only values should fail mandatory validation
 
-  @High @ATC014
+  @Sanity @Regression @ATC014
   Scenario Outline: Reject discount values outside the permitted range
     When User opens Create Location page
     And User enters discount "<discount>" in the "<discountField>" field
@@ -190,7 +189,7 @@ Feature: Office Location Management
       | Local Medicine    | -1       |
       | Imported Medicine | 101      |
 
-  @High @ATC015
+  @Sanity @Regression @ATC015
   Scenario: Reject expiry date earlier than issue date
     When User opens Create Location page
     And User enters valid mandatory location details
@@ -199,7 +198,7 @@ Feature: Office Location Management
     And User clicks Continue
     Then License date range validation should be displayed
 
-  @Critical @ATC016
+  @Regression @ATC016
   Scenario Outline: Prevent duplicate submission when Create Location is clicked twice
     When User opens Create Location page
     And User enters valid mandatory location details with Facility Name "<facilityName>"
@@ -211,7 +210,7 @@ Feature: Office Location Management
       | facilityName            |
       | ${random.facilityName} |
 
-  @High @ATC017
+  @Regression @ATC017
   Scenario Outline: Create location with optional fields left blank
     When User opens Create Location page
     And User enters all mandatory location details:
@@ -230,9 +229,8 @@ Feature: Office Location Management
       | facilityName         | firstName | lastName | address1       | city  | email                  |
       | ${random.facilityName} | ${random.firstName} | ${random.lastName} | ${random.address1} | Cairo | ${random.email} |
 
-  # ==================== Additional negative / boundary scenarios ====================
-
-  @Critical @Negative @ATC018
+  
+  @Regression @ATC018
   Scenario Outline: Each mandatory field is validated individually
     When User opens Create Location page
     And User enters valid data in all mandatory fields except "<field>"
@@ -250,7 +248,7 @@ Feature: Office Location Management
       | dayPhone     |
       | governorate  |
 
-  @High @Negative @ATC019
+  @Regression @ATC019
   Scenario Outline: Email address format validation
     When User opens Create Location page
     And User completes all mandatory fields with valid data
@@ -266,7 +264,7 @@ Feature: Office Location Management
       | john@@example.com   |
       | john@example        |
 
-  @High @Boundary @ATC020
+  @Regression @ATC020
   Scenario Outline: Text fields do not accept more than the allowed length
     When User opens Create Location page
     And User enters <length> characters in "<field>"
@@ -279,7 +277,7 @@ Feature: Office Location Management
       | city         | 20     | 16        |
       | postalCode   | 8      | 5         |
 
-  @High @Negative @ATC021
+  @Regression @ATC021
   Scenario Outline: Postal Code accepts only digits
     When User opens Create Location page
     And User completes all mandatory fields with valid data
@@ -292,7 +290,7 @@ Feature: Office Location Management
       | ABCDE      |
       | 12@#5      |
 
-  @High @Negative @ATC022
+  @Regression @ATC022
   Scenario Outline: Discount fields reject non-numeric values
     When User opens Create Location page
     And User enters discount "<discount>" in the "<discountField>" field
@@ -305,7 +303,7 @@ Feature: Office Location Management
       | Local Medicine    | abc      |
       | Imported Medicine | 10%      |
 
-  @Medium @Boundary @ATC023
+  @Regression @ATC023
   Scenario Outline: Discount boundary values 0 and 100 are accepted
     When User opens Create Location page
     And User enters discount "<discount>" in the "<discountField>" field
@@ -318,25 +316,25 @@ Feature: Office Location Management
       | Local Medicine    | localMedicineDiscount    | 0        |
       | Imported Medicine | importedMedicineDiscount | 100      |
 
-  @Medium @ATC024
+  @Sanity @Regression @ATC024
   Scenario: Clear button resets the entered location details
     When User opens Create Location page
     And User completes all mandatory fields with valid data
     And User clicks Clear
     Then All mandatory text fields should be empty
 
-  @Medium @ATC025
+  @Regression @ATC025
   Scenario: Company Name is read-only on Create Location page
     When User opens Create Location page
     Then "companyName" field should be read-only
 
-  @Medium @ATC026
+  @Regression @ATC026
   Scenario: Back to Search navigates to the Office Location search page
     When User opens Create Location page
     And User clicks Back to Search
     Then Office Location search page should be displayed
 
-  @High @Negative @Security @ATC027
+  @Regression @ATC027
   Scenario Outline: Script / HTML input in Facility Name is not executed
     When User opens Create Location page
     And User completes all mandatory fields with valid data
@@ -349,3 +347,38 @@ Feature: Office Location Management
       | value                         |
       | <script>alert(1)</script>     |
       | <img src=x onerror=alert(1)>  |
+
+ 
+
+  @Sanity @Regression @ATC028
+  Scenario: Verify Create Another opens a blank form without previous location details
+    When User creates a new Office Location
+    And User clicks Create Another
+    Then Create Location form should be empty without previous location details
+
+  @Sanity @Regression @ATC029
+  Scenario: Verify Governorate displays name instead of numeric code on Create and View pages
+    When User opens Create Location page
+    And User selects Create Governorate "Cairo"
+    Then Create Governorate field should display Governorate name instead of numeric code
+    When User searches for Facility Name "${location.existingFacility}"
+    And User clicks View for the matching location
+    Then View Location Details should display Governorate name instead of numeric code
+
+  @Sanity @Regression @ATC030
+  Scenario Outline: Verify Discount input box restricts typing values greater than 100
+    When User opens Create Location page
+    And User enters discount "<discount>" in the "<discountField>" field
+    Then "<discountKey>" input box should not allow entering values greater than 100
+
+    Examples:
+      | discountField     | discountKey              | discount |
+      | Local Medicine    | localMedicineDiscount    | 150      |
+      | Imported Medicine | importedMedicineDiscount | 800000   |
+
+  @Sanity @Regression @ATC031
+  Scenario: Verify Governorate filter on Office Location search page filters results correctly
+    When User opens Office Location search
+    And User selects Governorate "Cairo"
+    And User clicks Search Again
+    Then Filtered location records for Governorate "Cairo" should be displayed

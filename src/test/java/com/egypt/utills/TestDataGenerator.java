@@ -58,4 +58,9 @@ public final class TestDataGenerator {
 	public static String postalCode() {
 		return FAKER.number().digits(5);
 	}
+
+	/** Valid 14-digit Egyptian National ID (e.g. 28505150212345). */
+	public static String egyptNationalId() {
+		return "285051502" + FAKER.number().digits(5);
+	}
 }

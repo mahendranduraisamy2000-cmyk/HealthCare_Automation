@@ -9,15 +9,21 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.Nullable;
 import org.openqa.selenium.Alert;
 import org.openqa.selenium.By;
+import org.openqa.selenium.ElementClickInterceptedException;
+import org.openqa.selenium.ElementNotInteractableException;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.OutputType;
+import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TakesScreenshot;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
@@ -559,8 +565,204 @@ public class BaseClass {
 			}
 			return false;
 		}
-		
 
-	
+		// 50. CI/CD Explicit & FluentWait helpers (configurable via config.properties / -D CLI)
+
+		private int getConfigIntOrDefault(String key, int fallback) {
+			try {
+				return ConfigReader.getInt(key);
+			} catch (Exception e) {
+				return fallback;
+			}
+		}
+
+		public int getExplicitTimeout() {
+			return getConfigIntOrDefault("wait.explicit", 20);
+		}
+
+		public int getFluentTimeout() {
+			return getConfigIntOrDefault("wait.fluent.timeout", 25);
+		}
+
+		public long getFluentPollingMs() {
+			return getConfigIntOrDefault("wait.fluent.polling.ms", 300);
+		}
+
+		public int getPageLoadTimeout() {
+			return getConfigIntOrDefault("wait.pageLoad", 30);
+		}
+
+		public WebDriverWait explicitWaitDriver() {
+			return explicitWaitDriver(getExplicitTimeout());
+		}
+
+		public WebDriverWait explicitWaitDriver(long timeoutSec) {
+			return new WebDriverWait(driver, Duration.ofSeconds(timeoutSec));
+		}
+
+		public FluentWait<WebDriver> fluentWaitFor() {
+			return fluentWaitFor(getFluentTimeout(), getFluentPollingMs());
+		}
+
+		public FluentWait<WebDriver> fluentWaitFor(long timeoutSec, long pollingMs) {
+			return new FluentWait<>(driver)
+					.withTimeout(Duration.ofSeconds(timeoutSec))
+					.pollingEvery(Duration.ofMillis(pollingMs))
+					.ignoring(NoSuchElementException.class)
+					.ignoring(StaleElementReferenceException.class)
+					.ignoring(ElementClickInterceptedException.class)
+					.ignoring(ElementNotInteractableException.class);
+		}
+
+		public <T> T waitUntilFluent(Function<WebDriver, T> condition) {
+			return fluentWaitFor().until(condition);
+		}
+
+		public WebElement waitForVisibleLocator(By locator) {
+			return explicitWaitDriver().until(ExpectedConditions.visibilityOfElementLocated(locator));
+		}
+
+		public WebElement waitForClickableLocator(By locator) {
+			return explicitWaitDriver().until(ExpectedConditions.elementToBeClickable(locator));
+		}
+
+		public void scrollElementToCenter(WebElement element) {
+			js = (JavascriptExecutor) driver;
+			js.executeScript(
+					"arguments[0].scrollIntoView({behavior: 'instant', block: 'center', inline: 'nearest'});",
+					element);
+		}
+
+		public void waitForPageReady() {
+			By spinners = By.cssSelector(".ant-spin-spinning");
+			fluentWaitFor(getPageLoadTimeout(), getFluentPollingMs()).until(d -> {
+				Object state = ((JavascriptExecutor) d).executeScript("return document.readyState");
+				if (!"complete".equals(state)) {
+					return false;
+				}
+				for (WebElement spinner : d.findElements(spinners)) {
+					try {
+						if (displayedMethod(spinner)) {
+							return false;
+						}
+					} catch (StaleElementReferenceException ignored) {
+						return false;
+					}
+				}
+				return true;
+			});
+		}
+
+		public void waitForAntSpinnersToDisappear() {
+			By spinners = By.cssSelector(".ant-spin-spinning");
+			try {
+				fluentWaitFor(getExplicitTimeout(), 250).until(d -> {
+					for (WebElement spinner : d.findElements(spinners)) {
+						try {
+							if (displayedMethod(spinner)) {
+								return false;
+							}
+						} catch (StaleElementReferenceException ignored) {
+							return false;
+						}
+					}
+					return true;
+				});
+			} catch (TimeoutException ignored) {
+			}
+		}
+
+		public void safeClickLocator(By locator) {
+			fluentWaitFor().until(d -> {
+				WebElement el = d.findElement(locator);
+				if (!displayedMethod(el) || !enabledMethod(el)) {
+					return false;
+				}
+				scrollElementToCenter(el);
+				try {
+					el.click();
+				} catch (ElementClickInterceptedException e) {
+					jsClick(el);
+				}
+				return true;
+			});
+		}
+
+		public void safeTypeLocator(By locator, String value) {
+			fluentWaitFor().until(d -> {
+				WebElement el = d.findElement(locator);
+				if (!displayedMethod(el) || !enabledMethod(el)) {
+					return false;
+				}
+				scrollElementToCenter(el);
+				el.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
+				if (value != null && !value.isEmpty()) {
+					el.sendKeys(value);
+				}
+				return true;
+			});
+		}
+
+		public String waitForToastMessage(int timeoutSec) {
+			By toastLocator = By.xpath(
+					"//div[contains(@class,'ant-message-notice') or contains(@class,'ant-notification-notice') or (@role='alert' and contains(@class,'ant-alert'))]");
+			try {
+				return fluentWaitFor(timeoutSec, 200).until(d -> {
+					StringBuilder sb = new StringBuilder();
+					for (WebElement notice : d.findElements(toastLocator)) {
+						try {
+							if (displayedMethod(notice)) {
+								String text = notice.getText().trim();
+								if (!text.isEmpty() && !sb.toString().contains(text)) {
+									sb.append(text).append(' ');
+								}
+							}
+						} catch (StaleElementReferenceException ignored) {
+						}
+					}
+					String combined = sb.toString().trim();
+					return combined.isEmpty() ? null : combined;
+				});
+			} catch (TimeoutException e) {
+				return "";
+			}
+		}
+
+		public List<WebElement> waitForDropdownOptions(By optionsLocator, int timeoutSec) {
+			try {
+				return fluentWaitFor(timeoutSec, 250).until(d -> {
+					List<WebElement> opts = d.findElements(optionsLocator);
+					for (WebElement opt : opts) {
+						try {
+							String title = opt.getDomAttribute("title");
+							String text = (title != null && !title.trim().isEmpty()) ? title.trim() : opt.getText().trim();
+							if (!text.isEmpty() && !text.equalsIgnoreCase("Select One") && !text.equalsIgnoreCase("SELECT")) {
+								return opts;
+							}
+						} catch (StaleElementReferenceException ignored) {
+						}
+					}
+					return null;
+				});
+			} catch (TimeoutException e) {
+				return driver.findElements(optionsLocator);
+			}
+		}
+
+		public void waitForTableSettled(By rowsLocator, By emptyLocator) {
+			By spinners = By.cssSelector(".ant-spin-spinning");
+			fluentWaitFor().until(d -> {
+				for (WebElement spinner : d.findElements(spinners)) {
+					try {
+						if (displayedMethod(spinner)) {
+							return false;
+						}
+					} catch (StaleElementReferenceException ignored) {
+						return false;
+					}
+				}
+				return !d.findElements(rowsLocator).isEmpty() || !d.findElements(emptyLocator).isEmpty();
+			});
+		}
 
 }

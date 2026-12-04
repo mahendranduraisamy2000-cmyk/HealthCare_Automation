@@ -27,7 +27,7 @@ import net.datafaker.Faker;
  * Follows strict WebDriverWait + ExpectedConditions (zero Thread.sleep),
  * Datafaker synthetic test identifiers, and HIPAA-compliant masked assertions (no raw patient PII logged).
  */
-public class TC007_TokenList_StepDefination extends BaseClass {
+public class TC014_TokenList_StepDefination extends BaseClass {
 
     private static final Faker FAKER = new Faker(Locale.ENGLISH);
     private static final String DEFAULT_BASE_URL = "http://140.245.197.45:8080/ehb-QA";

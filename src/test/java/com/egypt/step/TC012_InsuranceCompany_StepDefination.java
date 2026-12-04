@@ -18,7 +18,7 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import net.datafaker.Faker;
 
-public class TC005_InsuranceCompany_StepDefination extends BaseClass {
+public class TC012_InsuranceCompany_StepDefination extends BaseClass {
 
     private static final String DEFAULT_LOGIN_URL = "http://140.245.197.45:8080/ehb-QA/login";
     private static final String DEFAULT_USERNAME = "hospvalue01";

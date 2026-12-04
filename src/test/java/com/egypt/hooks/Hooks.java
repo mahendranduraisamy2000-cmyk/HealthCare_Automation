@@ -60,7 +60,11 @@ public class Hooks extends BaseClass {
 		if (driver != null) {
 			WebDriver currentDriver = driver;
 			driver = null;
-			currentDriver.quit();
+			try {
+				currentDriver.quit();
+			} catch (Exception e) {
+				System.out.println("Browser already closed: " + e.getMessage());
+			}
 		}
 	}
 }

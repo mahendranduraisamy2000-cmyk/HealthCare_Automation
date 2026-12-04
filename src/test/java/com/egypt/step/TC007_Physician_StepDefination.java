@@ -11,6 +11,7 @@ import java.util.Map;
 
 import org.testng.Assert;
 
+import com.egypt.page.InsuranceCompanyPage;
 import com.egypt.page.OfficeLocationPage;
 import com.egypt.page.PhysicianPage;
 import com.egypt.utills.BaseClass;
@@ -19,15 +20,21 @@ import com.egypt.utills.TestDataGenerator;
 
 import io.cucumber.java.en.*;
 
-public class TC005_Physician_StepDefination extends BaseClass {
+public class TC007_Physician_StepDefination extends BaseClass {
 
-	/** Shared across scenarios in the same test run for future search / view / modify scenarios. */
+	/**
+	 * Shared across scenarios in the same test run for future search / view /
+	 * modify scenarios.
+	 */
 	public static final Map<String, String> SAVED_PHYSICIAN = new LinkedHashMap<>();
+	public static final Map<String, String> CREATED_LOCATION = new LinkedHashMap<>();
 
 	PhysicianPage physicianPage;
 	OfficeLocationPage officeLocationPage;
+	InsuranceCompanyPage insuranceCompanyPage;
 	Map<String, String> currentPhysician = new LinkedHashMap<>();
-	Map<String, String> createdLocation = new LinkedHashMap<>();
+	Map<String, String> createdLocation = CREATED_LOCATION;
+	String createdInsuranceCompanyName = "";
 
 	private PhysicianPage page() {
 		if (physicianPage == null) {
@@ -41,6 +48,13 @@ public class TC005_Physician_StepDefination extends BaseClass {
 			officeLocationPage = new OfficeLocationPage(driver);
 		}
 		return officeLocationPage;
+	}
+
+	private InsuranceCompanyPage insurancePage() {
+		if (insuranceCompanyPage == null) {
+			insuranceCompanyPage = new InsuranceCompanyPage(driver);
+		}
+		return insuranceCompanyPage;
 	}
 
 	private Map<String, String> physicianData() {
@@ -232,11 +246,7 @@ public class TC005_Physician_StepDefination extends BaseClass {
 						+ "' was not found in Physician search. Toast: '" + page().getLastToast() + "'");
 	}
 
-	@Then("Success confirmation should be displayed")
-	public void success_confirmation_should_be_displayed() {
-		Assert.assertTrue(page().isSuccessMessageDisplayed(),
-				"Success confirmation was not displayed. Last toast: '" + page().getLastToast() + "'");
-	}
+	// Success confirmation step moved to Common_StepDefination (shared with Office Staff)
 
 	@Then("Created physician details should be saved for future scenarios")
 	public void created_physician_details_should_be_saved_for_future_scenarios() {
@@ -282,7 +292,8 @@ public class TC005_Physician_StepDefination extends BaseClass {
 		} else {
 			String fieldError = page().getFieldError("email");
 			String browserValidationMsg = page().getInputValidationMessage("email");
-			boolean rejected = !fieldError.isEmpty() || (!page().isInputValid("email") && !browserValidationMsg.isEmpty());
+			boolean rejected = !fieldError.isEmpty()
+					|| (!page().isInputValid("email") && !browserValidationMsg.isEmpty());
 			Assert.assertTrue(rejected,
 					"Invalid email '" + physicianData().get("email") + "' was accepted without validation. Toast: '"
 							+ page().getLastToast() + "'");
@@ -291,7 +302,8 @@ public class TC005_Physician_StepDefination extends BaseClass {
 		}
 	}
 
-	// ---------------- Cross-module: Office Location + Physician (@ATC005) ----------------
+	// ---------------- Cross-module: Office Location + Physician (@ATC005)
+	// ----------------
 
 	@When("User creates a new Office Location with valid details")
 	public void user_creates_a_new_office_location_with_valid_details() {
@@ -336,16 +348,7 @@ public class TC005_Physician_StepDefination extends BaseClass {
 		page().openCreatePage();
 	}
 
-	@When("User selects the newly created Office Location")
-	public void user_selects_the_newly_created_office_location() {
-		String locationName = createdLocation.get("facilityName");
-		Assert.assertNotNull(locationName, "No newly created Office Location available to select");
-		page().selectDropdownByText("locId1", locationName);
-		waitForSeconds();
-		String selected = page().getSelectedDropdownText("locId1");
-		Assert.assertTrue(selected.contains(locationName),
-				"Selected Location 1 expected '" + locationName + "' but was '" + selected + "'");
-	}
+	// Select newly created Office Location step moved to Common_StepDefination (shared with Office Staff)
 
 	@When("User completes all mandatory physician details with valid test data")
 	public void user_completes_all_mandatory_physician_details_with_valid_test_data() {
@@ -354,7 +357,8 @@ public class TC005_Physician_StepDefination extends BaseClass {
 		page().enterText("lastName", physicianData().get("lastName"));
 		page().selectDropdownByText("specialtyCode", "Audiologist");
 
-		// Keep address/city/governorate populated from Location 1 if present; fill any empty/invalid fields
+		// Keep address/city/governorate populated from Location 1 if present; fill any
+		// empty/invalid fields
 		if (page().getFieldValue("address1").isEmpty()) {
 			page().enterText("address1", createdLocation.getOrDefault("address1", physicianData().get("address1")));
 		}
@@ -383,7 +387,8 @@ public class TC005_Physician_StepDefination extends BaseClass {
 		String locationName = createdLocation.get("facilityName");
 		String locationAddress = createdLocation.get("address1");
 
-		// Already on Physician Search results from "Physician should be created successfully"
+		// Already on Physician Search results from "Physician should be created
+		// successfully"
 		String rowText = page().getFirstSearchRowText();
 		boolean matchedInSearch = rowText.contains(locationName) || rowText.contains(locationAddress);
 		if (!matchedInSearch) {
@@ -392,7 +397,8 @@ public class TC005_Physician_StepDefination extends BaseClass {
 			String savedAddr = page().getFieldValue("address1");
 			Assert.assertTrue(selectedLoc.contains(locationName) || savedAddr.contains(locationAddress),
 					"Physician is not associated with Office Location '" + locationName
-							+ "'. Location 1='" + selectedLoc + "', Address1='" + savedAddr + "', SearchRow='" + rowText + "'");
+							+ "'. Location 1='" + selectedLoc + "', Address1='" + savedAddr + "', SearchRow='" + rowText
+							+ "'");
 		}
 	}
 
@@ -400,7 +406,8 @@ public class TC005_Physician_StepDefination extends BaseClass {
 
 	@When("User enters Date of Birth for a person below 20 years")
 	public void user_enters_date_of_birth_for_a_person_below_20_years() {
-		// Dynamically generate a DOB for an 18-year-old (always below 20 years from today)
+		// Dynamically generate a DOB for an 18-year-old (always below 20 years from
+		// today)
 		String underageDob = LocalDate.now().minusYears(18).toString();
 		physicianData().put("dob", underageDob);
 		page().enterDate("dob", underageDob);
@@ -464,7 +471,8 @@ public class TC005_Physician_StepDefination extends BaseClass {
 
 	@Then("All entered Physician form fields should be cleared")
 	public void all_entered_physician_form_fields_should_be_cleared() {
-		for (String field : List.of("firstName", "lastName", "address1", "city", "zip", "email", "userName", "password")) {
+		for (String field : List.of("firstName", "lastName", "address1", "city", "zip", "email", "userName",
+				"password")) {
 			Assert.assertEquals(page().getFieldValue(field), "", "Field was not cleared: " + field);
 		}
 		Assert.assertEquals(page().getSelectedDropdownText("specialtyCode"), "", "Specialty was not cleared");
@@ -480,7 +488,8 @@ public class TC005_Physician_StepDefination extends BaseClass {
 						+ ", Resume present=" + resumeStillPresent + ")");
 	}
 
-	// ---------------- Search, Edit, Status, Delete (@PY008 - @PY010) ----------------
+	// ---------------- Search, Edit, Status, Delete (@PY008 - @PY010)
+	// ----------------
 
 	@When("User creates a new Physician with valid details")
 	public void user_creates_a_new_physician_with_valid_details() {
@@ -556,5 +565,327 @@ public class TC005_Physician_StepDefination extends BaseClass {
 		Assert.assertTrue(page().isNoRecordsDisplayed(),
 				"Deleted Physician '" + physicianData().get("firstName")
 						+ "' still appears in search results: " + page().getFirstSearchRowText());
+	}
+
+	// ---------------- Duplicate Physician prevention (@PY011) ----------------
+
+	private void fillPhysicianFormWithNationalIdAndPhone() {
+		user_completes_all_other_mandatory_fields_with_valid_test_data();
+		page().enterText("ssn", physicianData().get("nationalId"));
+		page().enterDate("dob", physicianData().get("dob"));
+	}
+
+	@When("User creates a new Physician with valid National ID and Phone Number")
+	public void user_creates_a_new_physician_with_valid_national_id_and_phone_number() {
+		// Use a fresh unique 14-digit National ID so the initial Physician creation succeeds cleanly
+		physicianData().put("nationalId", TestDataGenerator.egyptNationalId());
+		page().openCreatePage();
+		fillPhysicianFormWithNationalIdAndPhone();
+		page().clickSubmit();
+		Assert.assertEquals(page().getErrorCount(), 0,
+				"Validation errors while creating initial Physician: " + page().getAllErrorMessages()
+						+ " | Toast: '" + page().getLastToast() + "'");
+		Assert.assertTrue(page().isPhysicianFoundInSearch(physicianData().get("firstName")),
+				"Initial Physician '" + physicianData().get("firstName") + "' was not found in search");
+	}
+
+	@When("User enters the same Physician data including National ID and Phone Number")
+	public void user_enters_the_same_physician_data_including_national_id_and_phone_number() {
+		fillPhysicianFormWithNationalIdAndPhone();
+	}
+
+	@Then("Duplicate Physician creation should be rejected")
+	public void duplicate_physician_creation_should_be_rejected() {
+		Assert.assertFalse(page().isSuccessMessageDisplayed(),
+				"Duplicate Physician with same National ID '" + physicianData().get("nationalId")
+						+ "' and Phone Number '" + physicianData().get("dayPhone")
+						+ "' was unexpectedly created. Toast: '" + page().getLastToast() + "'");
+		boolean hasErrorFeedback = page().getErrorCount() > 0 || !page().getLastToast().isEmpty();
+		Assert.assertTrue(hasErrorFeedback && page().isCreatePageDisplayed(),
+				"Expected duplicate rejection error and to remain on Create Physician page. Errors: "
+						+ page().getAllErrorMessages() + " | Toast: '" + page().getLastToast()
+						+ "' | URL: " + getApplnUrl());
+	}
+
+	@Then("A second Physician record with the same details should not be created")
+	public void a_second_physician_record_with_the_same_details_should_not_be_created() {
+		String firstName = physicianData().get("firstName");
+		int count = page().countPhysiciansInSearch(firstName);
+		Assert.assertEquals(count, 1,
+				"Expected only 1 Physician record for '" + firstName
+						+ "' (National ID: " + physicianData().get("nationalId")
+						+ ", Phone: " + physicianData().get("dayPhone")
+						+ "), but found: " + count);
+	}
+
+	// ---------------- Provider Details Tab (@PY012 - @PY016) ----------------
+
+	Map<String, String> providerDetailsData = new LinkedHashMap<>();
+	String selectedBillingAs = "";
+	String selectedIfIndividualUse = "";
+
+	private Map<String, String> buildValidProviderDetails() {
+		Map<String, String> data = new LinkedHashMap<>();
+		String suffix = TestDataGenerator.postalCode();
+		data.put("ein", ConfigReader.get("physician.ein"));
+		data.put("medicareNo", "MCR" + suffix);
+		data.put("taxonomyCode", ConfigReader.get("physician.taxonomyCode"));
+		data.put("bcbsNo", "BCBS" + suffix);
+		data.put("medicaidNo", "MCD" + suffix);
+		data.put("upinNo", "UPN" + suffix);
+		data.put("tricareNo", "TRC" + suffix);
+		data.put("cliaNo", "CLI" + suffix);
+		data.put("specialtyLicenceNo", "SPL" + suffix);
+		data.put("anesthesiaLicenceNo", "ANL" + suffix);
+		data.put("dentistLicenceNo", "DNL" + suffix);
+		return data;
+	}
+
+	@When("User enters all valid Provider Details fields and dropdown selections")
+	public void user_enters_all_valid_provider_details_fields_and_dropdown_selections() {
+		providerDetailsData = buildValidProviderDetails();
+		providerDetailsData.forEach((key, value) -> page().enterProviderField(key, value));
+		selectedBillingAs = page().selectFirstValidOptionByLabel("Billing As");
+		selectedIfIndividualUse = page().selectFirstValidOptionByLabel("If Individual, Use");
+	}
+
+	@Then("Saved Provider Details should be displayed on Modify Physician page")
+	public void saved_provider_details_should_be_displayed_on_modify_physician_page() {
+		Assert.assertTrue(page().isProviderDetailsTabDisplayed(),
+				"Provider Details tab not displayed on Modify Physician page");
+		for (Map.Entry<String, String> entry : providerDetailsData.entrySet()) {
+			String actual = page().getProviderFieldValue(entry.getKey());
+			Assert.assertEquals(actual, entry.getValue(),
+					"Saved Provider Details mismatch for field '" + entry.getKey() + "'");
+		}
+		if (!selectedBillingAs.isEmpty()) {
+			Assert.assertEquals(page().getSelectedDropdownTextByLabel("Billing As"), selectedBillingAs,
+					"Saved 'Billing As' selection did not persist on Modify Physician page");
+		}
+		if (!selectedIfIndividualUse.isEmpty()) {
+			Assert.assertEquals(page().getSelectedDropdownTextByLabel("If Individual, Use"), selectedIfIndividualUse,
+					"Saved 'If Individual, Use' selection did not persist on Modify Physician page");
+		}
+	}
+
+	@When("User leaves all Provider Details fields empty")
+	public void user_leaves_all_provider_details_fields_empty() {
+		page().clearAllProviderFields();
+	}
+
+	@Then("All Provider Details fields and dropdowns should be cleared")
+	public void all_provider_details_fields_and_dropdowns_should_be_cleared() {
+		for (String key : page().getProviderFieldKeys()) {
+			Assert.assertEquals(page().getProviderFieldValue(key), "",
+					"Provider Details field was not cleared: " + key);
+		}
+		Assert.assertEquals(page().getSelectedDropdownTextByLabel("Billing As"), "",
+				"'Billing As' dropdown was not cleared");
+		Assert.assertEquals(page().getSelectedDropdownTextByLabel("If Individual, Use"), "",
+				"'If Individual, Use' dropdown was not cleared");
+	}
+
+	@When("User clicks Cancel on Physician page")
+	public void user_clicks_cancel_on_physician_page() {
+		page().clickCancel();
+	}
+
+	@Then("User should navigate away from Create Physician page without creating Physician")
+	public void user_should_navigate_away_from_create_physician_page_without_creating_physician() {
+		Assert.assertFalse(page().isCreatePageDisplayed(),
+				"User remained on Create Physician page after clicking Cancel. URL: " + getApplnUrl());
+		Assert.assertFalse(page().isSuccessMessageDisplayed(),
+				"Physician was unexpectedly created after clicking Cancel. Toast: '" + page().getLastToast() + "'");
+	}
+
+	// ---------------- Add Insurance Company Tab (@PY017 - @PY022) ----------------
+
+	Map<String, String> row1InsuranceData = new LinkedHashMap<>();
+	int windowCountBeforeViewInsurance = 1;
+
+	private Map<String, String> buildInsuranceRowData() {
+		Map<String, String> data = new LinkedHashMap<>();
+		String suffix = TestDataGenerator.postalCode();
+		data.put("company", ConfigReader.get("physician.insuranceCompany"));
+		data.put("groupId", "GRP" + suffix);
+		data.put("providerId", "PRV" + suffix);
+		data.put("medicarePercent", ConfigReader.get("physician.insuranceMedicarePercent"));
+		data.put("grade", ConfigReader.get("physician.insuranceGrade"));
+		return data;
+	}
+
+	@When("User adds Insurance Company mapping with unique test data in row {int}")
+	public void user_adds_insurance_company_mapping_with_unique_test_data_in_row(int rowIndex) {
+		Map<String, String> data = buildInsuranceRowData();
+		page().addInsuranceCompanyMappingForRow(
+				rowIndex,
+				data.get("company"),
+				data.get("groupId"),
+				data.get("providerId"),
+				data.get("medicarePercent"),
+				data.get("grade"));
+		if (rowIndex == 1) {
+			row1InsuranceData = data;
+		}
+	}
+
+	@Then("Saved Insurance Company mapping should be displayed on Modify Physician page")
+	public void saved_insurance_company_mapping_should_be_displayed_on_modify_physician_page() {
+		Assert.assertTrue(page().getInsuranceRowCount() >= 1,
+				"No Insurance Company mapping rows displayed on Modify Physician page");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Group Id"), row1InsuranceData.get("groupId"),
+				"Saved Insurance Group Id mismatch on Modify Physician page");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Provider Id"), row1InsuranceData.get("providerId"),
+				"Saved Insurance Physician/Provider Id mismatch on Modify Physician page");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "%"), row1InsuranceData.get("medicarePercent"),
+				"Saved Medicare Allowable % mismatch on Modify Physician page");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Grade"), row1InsuranceData.get("grade"),
+				"Saved Insurance Grade mismatch on Modify Physician page");
+	}
+
+	@When("User clicks Add More on Add Insurance Company tab")
+	public void user_clicks_add_more_on_add_insurance_company_tab() {
+		page().clickAddMoreInsurance();
+	}
+
+	@Then("Insurance Company mapping table should have {int} rows")
+	public void insurance_company_mapping_table_should_have_rows(int expectedRows) {
+		Assert.assertEquals(page().getInsuranceRowCount(), expectedRows,
+				"Unexpected number of rows in Insurance Company mapping table");
+	}
+
+	@When("User deletes Insurance Company mapping row {int}")
+	public void user_deletes_insurance_company_mapping_row(int rowIndex) {
+		page().deleteInsuranceRow(rowIndex);
+	}
+
+	@Then("Insurance Company mapping row 1 values should remain intact")
+	public void insurance_company_mapping_row_1_values_should_remain_intact() {
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Group Id"), row1InsuranceData.get("groupId"),
+				"Row 1 Group Id changed after deleting row 2");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Provider Id"), row1InsuranceData.get("providerId"),
+				"Row 1 Provider Id changed after deleting row 2");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "%"), row1InsuranceData.get("medicarePercent"),
+				"Row 1 Medicare % changed after deleting row 2");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Grade"), row1InsuranceData.get("grade"),
+				"Row 1 Grade changed after deleting row 2");
+	}
+
+	@When("User adds Insurance Company mapping with Medicare Allowable percentage {string}")
+	public void user_adds_insurance_company_mapping_with_medicare_allowable_percentage(String medicarePercent) {
+		Map<String, String> data = buildInsuranceRowData();
+		page().addInsuranceCompanyMappingForRow(
+				1,
+				data.get("company"),
+				data.get("groupId"),
+				data.get("providerId"),
+				medicarePercent,
+				data.get("grade"));
+	}
+
+	@Then("Invalid Medicare Allowable percentage {string} should be rejected")
+	public void invalid_medicare_allowable_percentage_should_be_rejected(String invalidPercent) {
+		Assert.assertFalse(page().isSuccessMessageDisplayed(),
+				"Physician was unexpectedly created with out-of-range Medicare Allowable % '" + invalidPercent
+						+ "'. Toast: '" + page().getLastToast() + "'");
+		boolean stillOnCreate = page().isCreatePageDisplayed();
+		boolean sanitized = stillOnCreate && !page().getInsuranceRowFieldValue(1, "%").equals(invalidPercent);
+		boolean rejectedWithError = page().getErrorCount() > 0 || (stillOnCreate && !page().getLastToast().isEmpty());
+		Assert.assertTrue(sanitized || rejectedWithError,
+				"Out-of-range Medicare Allowable % '" + invalidPercent
+						+ "' was accepted without validation. Errors: " + page().getAllErrorMessages()
+						+ " | Toast: '" + page().getLastToast() + "' | URL: " + getApplnUrl());
+	}
+
+	@When("User clicks View Insurance Companies")
+	public void user_clicks_view_insurance_companies() {
+		windowCountBeforeViewInsurance = allWindows().size();
+		page().clickViewInsuranceCompanies();
+	}
+
+	@Then("Insurance Companies list or view should be displayed")
+	public void insurance_companies_list_or_view_should_be_displayed() {
+		boolean openedNewWindow = allWindows().size() > windowCountBeforeViewInsurance;
+		boolean openedModal = page().isModalOrDrawerDisplayed();
+		boolean navigatedAway = !page().isCreatePageDisplayed();
+		Assert.assertTrue(openedNewWindow || openedModal || navigatedAway,
+				"Clicking 'View Insurance Companies' did not open a modal, new tab, or Insurance Companies page. URL: "
+						+ getApplnUrl());
+	}
+
+	@Then("Insurance Company mapping fields should be cleared")
+	public void insurance_company_mapping_fields_should_be_cleared() {
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Group Id"), "", "Group Id was not cleared");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Provider Id"), "", "Provider Id was not cleared");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "%"), "", "Medicare Allowable % was not cleared");
+		Assert.assertEquals(page().getInsuranceRowFieldValue(1, "Grade"), "", "Grade was not cleared");
+		Assert.assertEquals(page().getInsuranceRowSelectedCompany(1), "", "Insurance Company dropdown was not cleared");
+	}
+
+	// ---------------- Cross-module: Insurance Company + Physician (@PY023) ----------------
+
+	@When("User creates a new Practice Insurance Company using Insurance Company module")
+	public void user_creates_a_new_practice_insurance_company_using_insurance_company_module() {
+		String baseUrl = ConfigReader.get("app.url").replaceAll("/$", "");
+		insurancePage().navigateToCreateInsuranceCompanyViaMenu(baseUrl);
+		Assert.assertTrue(insurancePage().isOnCreateInsurancePage(),
+				"Create Practice Insurance Company page did not load. URL: " + getApplnUrl());
+
+		String suffix = TestDataGenerator.postalCode();
+		createdInsuranceCompanyName = "AutoPhyIns " + TestDataGenerator.lastName() + " " + suffix;
+		Map<String, String> insData = new LinkedHashMap<>();
+		insData.put("companyName", createdInsuranceCompanyName);
+		insData.put("address1", TestDataGenerator.address1());
+		insData.put("city", ConfigReader.get("location.city"));
+		insData.put("governorate", ConfigReader.get("location.governorate"));
+		insData.put("postalCode", suffix);
+		insData.put("availityPayorId", "AV" + suffix + "1");
+
+		insurancePage().enterDetails(insData);
+		insurancePage().clickSubmit();
+		Assert.assertTrue(insurancePage().isConfirmStepDisplayed(),
+				"Insurance Company Confirm step was not displayed. Errors: "
+						+ insurancePage().getAllValidationErrors());
+		insurancePage().clickConfirmAndCreate();
+	}
+
+	@Then("Newly created Practice Insurance Company should be saved successfully")
+	public void newly_created_practice_insurance_company_should_be_saved_successfully() {
+		Assert.assertTrue(insurancePage().isCompleteStepDisplayed(),
+				"Practice Insurance Company creation did not reach Complete step. Alerts: "
+						+ insurancePage().getAlertMessages());
+	}
+
+	@When("User maps the newly created Practice Insurance Company to the Physician")
+	public void user_maps_the_newly_created_practice_insurance_company_to_the_physician() {
+		Assert.assertFalse(createdInsuranceCompanyName.isEmpty(),
+				"No newly created Practice Insurance Company available to map");
+		Map<String, String> data = buildInsuranceRowData();
+		data.put("company", createdInsuranceCompanyName);
+		String selected = page().mapExactInsuranceCompanyForRow(
+				1,
+				createdInsuranceCompanyName,
+				data.get("groupId"),
+				data.get("providerId"),
+				data.get("medicarePercent"),
+				data.get("grade"));
+		Assert.assertTrue(selected.toLowerCase().contains(createdInsuranceCompanyName.toLowerCase()),
+				"Newly created Insurance Company '" + createdInsuranceCompanyName
+						+ "' was not selectable in Physician Add Insurance Company dropdown. Selected: '" + selected + "'");
+		row1InsuranceData = data;
+	}
+
+	@Then("Created physician should be associated with the newly created Practice Insurance Company")
+	public void created_physician_should_be_associated_with_the_newly_created_practice_insurance_company() {
+		// Already on Physician Search results from "Physician should be created successfully"
+		page().openFirstSearchResultForEdit();
+		String associatedText = insurancePage().getPhysicianAssociatedInsuranceText();
+		boolean matchedInView = associatedText.toLowerCase().contains(createdInsuranceCompanyName.toLowerCase());
+		if (!matchedInView) {
+			String selectedInRow = page().getInsuranceRowSelectedCompany(1);
+			Assert.assertTrue(selectedInRow.toLowerCase().contains(createdInsuranceCompanyName.toLowerCase()),
+					"Created Physician is not associated with newly created Insurance Company '"
+							+ createdInsuranceCompanyName + "'. Row company='" + selectedInRow + "'");
+		}
 	}
 }

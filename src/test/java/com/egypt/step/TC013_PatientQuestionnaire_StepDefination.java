@@ -13,7 +13,7 @@ import com.egypt.utills.BaseClass;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-public class TC007_PatientQuestionnaire_StepDefination extends BaseClass {
+public class TC013_PatientQuestionnaire_StepDefination extends BaseClass {
 
     private PatientQuestionnairePage pqPage;
     private String lastCreatedName;
