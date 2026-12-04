@@ -2,7 +2,10 @@ package com.egypt.step;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import org.openqa.selenium.By;
 import org.testng.Assert;
@@ -12,13 +15,36 @@ import com.egypt.utills.BaseClass;
 
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import net.datafaker.Faker;
 
 public class TC013_PatientQuestionnaire_StepDefination extends BaseClass {
+
+    private static final Faker FAKER = new Faker(Locale.ENGLISH);
+    private final Map<String, String> fakerCache = new HashMap<>();
 
     private PatientQuestionnairePage pqPage;
     private String lastCreatedName;
     private String lastToast;
     private String selectedPhysician;
+
+    private String resolveFaker(String value) {
+        if (value == null) return "";
+        if (!value.startsWith("${faker.") || !value.endsWith("}")) {
+            return value;
+        }
+        return fakerCache.computeIfAbsent(value, k -> {
+            switch (k) {
+                case "${faker.questionnaireName}":
+                    return "Intake " + FAKER.lorem().word() + " " + FAKER.number().digits(3);
+                case "${faker.question}":
+                    return "Do you experience " + FAKER.lorem().word() + " symptoms? (" + FAKER.number().digits(3) + ")";
+                case "${faker.choice}":
+                    return "Option " + FAKER.lorem().word() + " " + FAKER.number().digits(2);
+                default:
+                    return value;
+            }
+        });
+    }
 
     private PatientQuestionnairePage page() {
         if (pqPage == null) {
@@ -130,23 +156,25 @@ public class TC013_PatientQuestionnaire_StepDefination extends BaseClass {
     // ---------- Fields & Choices ----------
     @When("User enters Questionnaire Name {string}")
     public void user_enters_questionnaire_name(String name) {
-        page().enterQuestionnaireName(name);
+        page().enterQuestionnaireName(resolveFaker(name));
     }
 
     @When("User enters unique Questionnaire Name with prefix {string}")
     public void user_enters_unique_questionnaire_name(String prefix) {
-        lastCreatedName = prefix + "_" + (System.currentTimeMillis() % 100000);
+        String word = FAKER.lorem().word().replaceAll("[^A-Za-z]", "");
+        if (word.isEmpty()) word = "Form";
+        lastCreatedName = prefix + "_" + word + "_" + FAKER.number().digits(4);
         page().enterQuestionnaireName(lastCreatedName);
     }
 
     @Then("Questionnaire Name field value should be {string}")
     public void questionnaire_name_field_value_should_be(String expected) {
-        Assert.assertEquals(page().getQuestionnaireName(), expected);
+        Assert.assertEquals(page().getQuestionnaireName(), resolveFaker(expected));
     }
 
     @When("User enters Question {string}")
     public void user_enters_question(String text) {
-        page().enterQuestion(text);
+        page().enterQuestion(resolveFaker(text));
     }
 
     @When("User enters multiline Question")

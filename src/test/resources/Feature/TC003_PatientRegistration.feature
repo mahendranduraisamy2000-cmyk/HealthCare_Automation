@@ -6,9 +6,9 @@ Feature: Patient Registration
 
   Background:
     Given User launches the application login page
-    When User enters valid staff credentials "hospvalue01" and "testlogin001"
+    When User enters valid staff credentials "${staff.username}" and "${staff.password}"
     And User clicks Authorized Login
-    Then User should navigate to staff dashboard "HOSPVALUE01"
+    Then User should navigate to staff dashboard "${staff.displayName}"
 
   @PR001
   Scenario: Search Patient page loads with all elements
@@ -38,7 +38,7 @@ Feature: Patient Registration
   @PR005
   Scenario: Clear button resets Search Patient fields
     When User navigates to Patient Registration page
-    And User enters Search Patient criteria "1001", "Test", "Patient", and "testuser"
+    And User enters Search Patient criteria "${faker.pid}", "${faker.firstName}", "${faker.lastName}", and "${faker.username}"
     And User clicks Clear on Search Patient page
     Then all Search Patient fields should be cleared
 
@@ -52,7 +52,7 @@ Feature: Patient Registration
   @PR007
   Scenario: Search for a non-existent patient record
     When User navigates to Patient Registration page
-    And User enters search First Name "NonExistentPatient987654"
+    And User enters search First Name "${faker.nonExistentPatient}"
     And User clicks Search on Search Patient page
     Then Search Patient no records message "No patient records matched the search criteria." should be displayed
 
@@ -102,7 +102,7 @@ Feature: Patient Registration
   Scenario: Clear button resets New Patient Registration form
     When User navigates to Patient Registration page
     And User clicks New patient Registration button
-    And User enters Patient basic details "Ahmed", "Hassan", "ahmedpat01", and "ahmed@example.com"
+    And User enters Patient basic details "${faker.firstName}", "${faker.lastName}", "${faker.username}", and "${faker.email}"
     And User clicks Clear on Patient Registration form
     Then New Patient Registration fields should be cleared
 
@@ -118,12 +118,12 @@ Feature: Patient Registration
     When User navigates to Patient Registration page
     And User clicks New patient Registration button
     And User fills valid mandatory Patient Registration details:
-      | firstName | AutoTest            |
-      | lastName  | Patient             |
-      | dob       | 15/05/1995          |
-      | cellPhone | 1012345678          |
-      | password  | TestPass123         |
-      | email     | autopat@example.com |
+      | firstName | ${faker.firstName}   |
+      | lastName  | ${faker.lastName}    |
+      | dob       | 15/05/1995           |
+      | cellPhone | ${faker.egyptCell10} |
+      | password  | ${faker.password}    |
+      | email     | ${faker.email}       |
     And User selects first available Location and Physician on Patient Registration form
     And User clicks Submit on Patient Registration form
     Then Patient should be registered successfully with a generated Patient ID
@@ -244,16 +244,16 @@ Feature: Patient Registration
     When User navigates to Patient Registration page
     And User clicks New patient Registration button
     And User fills optional Patient Registration demographics:
-      | middleName  | Mohamed       |
-      | fatherName  | Ibrahim       |
-      | motherName  | Fatima        |
-      | medno       | MRN202601     |
-      | address1    | 15 Nile St    |
-      | address2    | Apt 4B        |
-      | city        | Cairo         |
-      | governorate | Cairo         |
-      | zip         | 11511         |
-      | ext         | 102           |
+      | middleName  | ${faker.middleName} |
+      | fatherName  | ${faker.fatherName} |
+      | motherName  | ${faker.motherName} |
+      | medno       | ${faker.medNo}      |
+      | address1    | ${faker.address1}   |
+      | address2    | ${faker.address2}   |
+      | city        | Cairo               |
+      | governorate | Cairo               |
+      | zip         | ${faker.zip}        |
+      | ext         | ${faker.ext}        |
     Then optional Patient Registration demographics should retain entered values
 
   @PR033
@@ -315,12 +315,12 @@ Feature: Patient Registration
     When User navigates to Patient Registration page
     And User clicks New patient Registration button
     And User fills valid mandatory Patient Registration details:
-      | firstName | BedTest             |
-      | lastName  | Patient             |
-      | dob       | 10/08/1992          |
-      | cellPhone | 1012345678          |
-      | password  | TestPass123         |
-      | email     | bedpat@example.com  |
+      | firstName | ${faker.firstName}   |
+      | lastName  | ${faker.lastName}    |
+      | dob       | 10/08/1992           |
+      | cellPhone | ${faker.egyptCell10} |
+      | password  | ${faker.password}    |
+      | email     | ${faker.email}       |
     And User selects first available Location and Physician on Patient Registration form
     And User clicks Submit on Patient Registration form
     Then Patient should be registered successfully with a generated Patient ID

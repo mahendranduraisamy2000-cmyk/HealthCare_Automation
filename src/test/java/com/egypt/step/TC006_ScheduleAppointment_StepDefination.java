@@ -3,7 +3,10 @@ package com.egypt.step;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -13,13 +16,34 @@ import com.egypt.page.ScheduleAppointmentPage;
 import com.egypt.utills.BaseClass;
 
 import io.cucumber.java.en.*;
+import net.datafaker.Faker;
 
 public class TC006_ScheduleAppointment_StepDefination extends BaseClass {
+
+	private static final Faker FAKER = new Faker(Locale.ENGLISH);
+	private final Map<String, String> fakerCache = new HashMap<>();
 
 	ScheduleAppointmentPage saPage;
 	private List<String> capturedDropdownOptions;
 	private List<String> initialGridHeaders;
 	private String initialPhysician;
+
+	private String resolveFaker(String value) {
+		if (value == null) return "";
+		if (!value.startsWith("${faker.") || !value.endsWith("}")) {
+			return value;
+		}
+		return fakerCache.computeIfAbsent(value, k -> {
+			switch (k) {
+				case "${faker.nonExistentPatient}":
+					return "NoSuchPat" + FAKER.number().digits(8);
+				case "${faker.comment}":
+					return "QA Appt " + FAKER.lorem().word() + " " + FAKER.number().digits(4);
+				default:
+					return value;
+			}
+		});
+	}
 
 	private ScheduleAppointmentPage page() {
 		if (saPage == null) {
@@ -84,7 +108,7 @@ public class TC006_ScheduleAppointment_StepDefination extends BaseClass {
 	// ---------- Patient Search & Selection ----------
 	@When("User enters {string} into Schedule Appointment field {string}")
 	public void user_enters_into_schedule_appointment_field(String value, String fieldId) {
-		page().enterFieldById(fieldId, value);
+		page().enterFieldById(fieldId, resolveFaker(value));
 	}
 
 	@When("User clicks Schedule Appointment button {string}")

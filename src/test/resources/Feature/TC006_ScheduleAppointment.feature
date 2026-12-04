@@ -79,7 +79,7 @@ Feature: Schedule Appointment
   @SA11 @high
   Scenario: SA11 - Search for non-existent patient shows no results
     When User navigates to Schedule Appointment page
-    And User enters "NonExistentPatientXYZ999" into Schedule Appointment field "firstName"
+    And User enters "${faker.nonExistentPatient}" into Schedule Appointment field "firstName"
     And User clicks Schedule Appointment button "Search Patient"
     Then Schedule Appointment patient search results should contain "Your search did not yield any results"
 
@@ -181,7 +181,7 @@ Feature: Schedule Appointment
     And User selects the first matching patient from search results
     And User clicks an Available slot in the weekly grid
     And User selects Schedule Appointment dropdown "proreason" option "F/U-Follow Up"
-    And User enters "Automated Schedule Appointment QA booking" into Schedule Appointment field "comments"
+    And User enters "${faker.comment}" into Schedule Appointment field "comments"
     And User clicks Schedule Appointment button "+ New App"
     And User confirms appointment booking if confirmation modal appears
     Then Schedule Appointment toast message containing "Appointment created successfully" should be displayed
@@ -250,7 +250,7 @@ Feature: Schedule Appointment
   @SA33 @low
   Scenario: SA33 - Clear Comment button empties the Comments box
     When User navigates to Schedule Appointment page
-    And User enters "Temporary clinical comment" into Schedule Appointment field "comments"
+    And User enters "${faker.comment}" into Schedule Appointment field "comments"
     And User clicks Schedule Appointment button "Clear Comment"
     Then Schedule Appointment Comments field should be empty
 

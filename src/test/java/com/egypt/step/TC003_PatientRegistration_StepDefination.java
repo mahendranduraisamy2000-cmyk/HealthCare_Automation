@@ -1,7 +1,10 @@
 package com.egypt.step;
 
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -10,14 +13,76 @@ import org.testng.Assert;
 
 import com.egypt.page.PatientRegistrationPage;
 import com.egypt.utills.BaseClass;
+import com.egypt.utills.TestDataGenerator;
 
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.*;
+import net.datafaker.Faker;
 
 public class TC003_PatientRegistration_StepDefination extends BaseClass {
 
+	private static final Faker FAKER = new Faker(Locale.ENGLISH);
+	private final Map<String, String> fakerCache = new HashMap<>();
+
 	PatientRegistrationPage patientRegPage;
 	Map<String, String> enteredOptionalDemographics;
+
+	private String alphaOnly(String raw, int maxLen) {
+		String clean = raw == null ? "" : raw.replaceAll("[^A-Za-z]", "");
+		if (clean.isEmpty()) clean = "Auto";
+		return clean.length() > maxLen ? clean.substring(0, maxLen) : clean;
+	}
+
+	private String resolveFaker(String value) {
+		if (value == null) return "";
+		if (!value.startsWith("${faker.") || !value.endsWith("}")) {
+			return value;
+		}
+		return fakerCache.computeIfAbsent(value, k -> {
+			switch (k) {
+				case "${faker.firstName}":
+					return alphaOnly(TestDataGenerator.firstName(), 12);
+				case "${faker.middleName}":
+					return alphaOnly(FAKER.name().firstName(), 10);
+				case "${faker.lastName}":
+					return alphaOnly(TestDataGenerator.lastName(), 12);
+				case "${faker.fatherName}":
+					return alphaOnly(FAKER.name().firstName(), 12);
+				case "${faker.motherName}":
+					return alphaOnly(FAKER.name().firstName(), 12);
+				case "${faker.username}":
+					return ("pat" + alphaOnly(FAKER.name().firstName(), 6) + FAKER.number().digits(4)).toLowerCase();
+				case "${faker.password}":
+					return "Pat@" + FAKER.number().digits(6);
+				case "${faker.email}":
+					return TestDataGenerator.email(
+						resolveFaker("${faker.firstName}"),
+						resolveFaker("${faker.lastName}")
+					);
+				case "${faker.egyptCell10}":
+					String[] prefixes = { "10", "11", "12", "15" };
+					return prefixes[FAKER.number().numberBetween(0, prefixes.length)] + FAKER.number().digits(8);
+				case "${faker.nid14}":
+					return "29901011" + FAKER.number().digits(6);
+				case "${faker.pid}":
+					return FAKER.number().digits(4);
+				case "${faker.medNo}":
+					return "MRN" + FAKER.number().digits(6);
+				case "${faker.address1}":
+					return TestDataGenerator.address1();
+				case "${faker.address2}":
+					return "Apt " + FAKER.number().digits(2) + "B";
+				case "${faker.zip}":
+					return TestDataGenerator.postalCode();
+				case "${faker.ext}":
+					return FAKER.number().digits(3);
+				case "${faker.nonExistentPatient}":
+					return "NoPatient" + FAKER.number().digits(8);
+				default:
+					return value;
+			}
+		});
+	}
 
 	private PatientRegistrationPage page() {
 		if (patientRegPage == null) {
@@ -77,10 +142,10 @@ public class TC003_PatientRegistration_StepDefination extends BaseClass {
 
 	@When("User enters Search Patient criteria {string}, {string}, {string}, and {string}")
 	public void user_enters_search_patient_criteria(String pid, String firstName, String lastName, String username) {
-		page().enterSearchPatientId(pid);
-		page().enterSearchFirstName(firstName);
-		page().enterSearchLastName(lastName);
-		page().enterSearchUsername(username);
+		page().enterSearchPatientId(resolveFaker(pid));
+		page().enterSearchFirstName(resolveFaker(firstName));
+		page().enterSearchLastName(resolveFaker(lastName));
+		page().enterSearchUsername(resolveFaker(username));
 	}
 
 	@When("User clicks Clear on Search Patient page")
@@ -120,7 +185,7 @@ public class TC003_PatientRegistration_StepDefination extends BaseClass {
 
 	@When("User enters search First Name {string}")
 	public void user_enters_search_first_name(String firstName) {
-		page().enterSearchFirstName(firstName);
+		page().enterSearchFirstName(resolveFaker(firstName));
 	}
 
 	@Then("Search Patient no records message {string} should be displayed")
@@ -232,10 +297,10 @@ public class TC003_PatientRegistration_StepDefination extends BaseClass {
 
 	@When("User enters Patient basic details {string}, {string}, {string}, and {string}")
 	public void user_enters_patient_basic_details(String firstName, String lastName, String username, String email) {
-		page().enterRegFirstName(firstName);
-		page().enterRegLastName(lastName);
-		page().enterRegUsername(username);
-		page().enterRegEmail(email);
+		page().enterRegFirstName(resolveFaker(firstName));
+		page().enterRegLastName(resolveFaker(lastName));
+		page().enterRegUsername(resolveFaker(username));
+		page().enterRegEmail(resolveFaker(email));
 	}
 
 	@When("User clicks Clear on Patient Registration form")
@@ -269,20 +334,19 @@ public class TC003_PatientRegistration_StepDefination extends BaseClass {
 	@When("User fills valid mandatory Patient Registration details:")
 	public void user_fills_valid_mandatory_patient_registration_details(DataTable dataTable) {
 		Map<String, String> data = dataTable.asMap(String.class, String.class);
-		String uniqueSuffix = String.valueOf(System.currentTimeMillis() % 1000000L);
-		String uniqueNid = "29901011" + String.format("%06d", Long.parseLong(uniqueSuffix));
-		String uniqueUsername = "pat" + uniqueSuffix;
+		String uniqueNid = resolveFaker("${faker.nid14}");
+		String uniqueUsername = resolveFaker("${faker.username}");
 
 		page().waitForCountryFormatReady();
-		page().enterRegFirstName(data.get("firstName"));
-		page().enterRegLastName(data.get("lastName"));
-		page().enterRegDob(data.get("dob"));
+		page().enterRegFirstName(resolveFaker(data.get("firstName")));
+		page().enterRegLastName(resolveFaker(data.get("lastName")));
+		page().enterRegDob(resolveFaker(data.get("dob")));
 		page().enterRegNid(uniqueNid);
-		page().enterRegCellPhone(data.get("cellPhone"));
+		page().enterRegCellPhone(resolveFaker(data.get("cellPhone")));
 		page().enterRegUsername(uniqueUsername);
-		page().enterRegPassword(data.get("password"));
+		page().enterRegPassword(resolveFaker(data.get("password")));
 		if (data.containsKey("email")) {
-			page().enterRegEmail(data.get("email"));
+			page().enterRegEmail(resolveFaker(data.get("email")));
 		}
 	}
 
@@ -554,7 +618,11 @@ public class TC003_PatientRegistration_StepDefination extends BaseClass {
 
 	@When("User fills optional Patient Registration demographics:")
 	public void user_fills_optional_patient_registration_demographics(DataTable dataTable) {
-		enteredOptionalDemographics = dataTable.asMap(String.class, String.class);
+		Map<String, String> raw = dataTable.asMap(String.class, String.class);
+		enteredOptionalDemographics = new LinkedHashMap<>();
+		for (Map.Entry<String, String> entry : raw.entrySet()) {
+			enteredOptionalDemographics.put(entry.getKey(), resolveFaker(entry.getValue()));
+		}
 		page().enterRegMiddleName(enteredOptionalDemographics.get("middleName"));
 		page().enterRegFatherName(enteredOptionalDemographics.get("fatherName"));
 		page().enterRegMotherName(enteredOptionalDemographics.get("motherName"));

@@ -334,8 +334,8 @@ Feature: Patient Questionnaire
   @PQ38 @high
   Scenario: PQ38 - Modify on Review screen returns to form and Clear resets all fields
     When User navigates to Patient Questionnaire page
-    And User enters Questionnaire Name "Review Modify Test"
-    And User enters Question "Verify Modify and Clear flow?"
+    And User enters Questionnaire Name "${faker.questionnaireName}"
+    And User enters Question "${faker.question}"
     And User clicks Patient Questionnaire Submit button
     Then Patient Questionnaire Review screen should be displayed
     When User clicks Modify on Review screen
@@ -365,8 +365,8 @@ Feature: Patient Questionnaire
   @PQ41 @medium
   Scenario: PQ41 - Page refresh resets form, keyboard Tab navigation and responsive layout work
     When User navigates to Patient Questionnaire page
-    And User enters Questionnaire Name "Temp Refresh"
-    And User enters Question "Temp question before refresh"
+    And User enters Questionnaire Name "${faker.questionnaireName}"
+    And User enters Question "${faker.question}"
     And User refreshes the Patient Questionnaire page
     Then Patient Questionnaire form should reset to defaults
     And Keyboard Tab navigation and responsive layout should work cleanly

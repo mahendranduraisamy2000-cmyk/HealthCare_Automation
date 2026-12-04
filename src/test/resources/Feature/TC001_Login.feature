@@ -46,7 +46,7 @@ Feature: Login
 
   @TC08
   Scenario: Show and hide password
-    When User enters a password "SecretPass@123"
+    When User enters a password "${faker.password}"
     And User clicks the password visibility icon
     Then the password should be visible
     When User clicks the password visibility icon again
@@ -107,7 +107,7 @@ Feature: Login
   @TC18
   Scenario: Show and hide password on Patient Portal
     When User selects Patient Portal
-    And User enters a password "SecretPass@123"
+    And User enters a password "${faker.password}"
     And User clicks the password visibility icon
     Then the password should be visible
     When User clicks the password visibility icon again
