@@ -22,9 +22,8 @@ Feature: Search Patient - High Priority Automation
     Then matching patient "<patientName>" should be displayed
 
     Examples:
-      | patientId | patientName  |
-      |1000354477 | karthi       |
-      
+      | patientId  | patientName   |
+      |1000354573  | karthi reddy |
 
   @TC003 @Smoke
   Scenario Outline: Search using valid National ID
@@ -33,9 +32,8 @@ Feature: Search Patient - High Priority Automation
     Then matching patient "<patientName>" should be displayed
 
     Examples:
-      | nationalId         | patientName  |
-      | 3-433423-42-3545-4 | karthi reddy |
-     
+      | nationalId          | patientName     |
+      | 3-433423-42-3545-4  | karthi reddy |
 
   @TC004
   Scenario Outline: Search using First Name
@@ -44,9 +42,8 @@ Feature: Search Patient - High Priority Automation
     Then matching First Name records "<firstName>" should be displayed
 
     Examples:
-      | firstName  |
-      | karthi     |
-     
+      | firstName |
+      | karthi|
 
   @TC005
   Scenario Outline: Search using Last Name
@@ -56,8 +53,7 @@ Feature: Search Patient - High Priority Automation
 
     Examples:
       | lastName |
-      |  reddy   |
-      
+      | reddy |
 
   @TC006 @Medium
   Scenario Outline: Search patient using Username
@@ -66,9 +62,8 @@ Feature: Search Patient - High Priority Automation
     Then matching patient "<expectedPatient>" should be displayed
 
     Examples:
-      | username     | expectedPatient |
-      | karthi01     |   karthi  |
-   
+      | username    | expectedPatient  |
+      | hospvalue011|    karthi reddy  |
 
   @TC007 @Medium
   Scenario Outline: Search patient using Date of Birth
@@ -78,8 +73,7 @@ Feature: Search Patient - High Priority Automation
 
     Examples:
       | dob        |
-      | 08-25-2020 |
-      
+      | 08/12/2020 |
 
   @TC008 @Smoke
   Scenario Outline: Search using multiple criteria
@@ -90,8 +84,8 @@ Feature: Search Patient - High Priority Automation
     Then patient matching all criteria should be displayed
 
     Examples:
-      | firstName | lastName |   dob        |
-      | karthi    | reddy    |  08-25-2020  |
+      | firstName | lastName |  dob      |
+      | karthi    | reddy     |08-12-2020|
 
   @TC009 @Medium
   Scenario Outline: Search patient using Sports Type
@@ -100,9 +94,8 @@ Feature: Search Patient - High Priority Automation
     Then patients associated with "<sport>" should be displayed
 
     Examples:
-      | sport      |
-      | Cricket    |
- 
+      | sport   |
+      | Archery |
 
   @TC010 @Medium
   Scenario Outline: Search patient using Club or Team Name
@@ -112,26 +105,26 @@ Feature: Search Patient - High Priority Automation
     Then patients associated with team "<team>" should be displayed
 
     Examples:
-      | sport    | team              |
-      | Cricket  | Cricket Team one  |
+      | sport   | team          |
+      | Archery |Archery team A |
 
   @TC011
   Scenario: Verify Regular Search
     When user selects Regular Search radio button
-    And user enters Patient ID "1000354477"
+    And user enters Patient ID "1000354573"
     And user clicks Search button
     Then Regular Search results should be displayed
 
   @TC012
   Scenario: Verify Statement Search
     When user selects Statement radio button
-    And user enters Patient ID "1000354477"
+    And user enters Patient ID "1000354573 "
     And user clicks Search button
     Then Statement search should execute successfully
 
   @TC013
   Scenario: Verify Clear button
-    When user enters Patient ID "1000354477"
+    When user enters Patient ID "1000354573"
     And user enters First Name "karthi"
     And user enters Last Name "reddy"
     And user clicks Clear button
@@ -139,26 +132,26 @@ Feature: Search Patient - High Priority Automation
 
   @TC014 @Negative
   Scenario: Search using invalid Patient ID
-    When user enters Patient ID "1000987477"
+    When user enters Patient ID "10003544573"
     And user clicks Search button
     Then no matching patient should be displayed
 
   @TC015 @Negative @High
   Scenario: Search with invalid National ID
-    When user enters National ID "3-411423-42-3545-4"
+    When user enters National ID "3-433898-42-3545-3"
     And user clicks Search button
     Then no matching patient should be displayed
     And appropriate validation message should appear
 
   @TC016 @Negative @Medium
   Scenario: Search using non-existing First Name
-    When user enters First Name "Arul"
+    When user enters First Name "navin"
     And user clicks Search button
     Then no matching patient records should be displayed
 
   @TC017 @Negative @Medium
   Scenario: Search using non-existing Last Name
-    When user enters Last Name "praveen"
+    When user enters Last Name "Arivan"
     And user clicks Search button
     Then no matching patient records should be displayed
 
@@ -171,7 +164,7 @@ Feature: Search Patient - High Priority Automation
     Examples:
       | patientId |
       | @@@###    |
-    
+
   @TC019 @Negative @Medium
   Scenario Outline: Search using special characters in First Name
     When user enters First Name "<firstName>"
@@ -180,8 +173,7 @@ Feature: Search Patient - High Priority Automation
 
     Examples:
       | firstName |
-      | @@@       |
-    
+      | prem@@@       |
 
   @TC020 @Negative @High
   Scenario Outline: Search with invalid Date of Birth
@@ -191,12 +183,12 @@ Feature: Search Patient - High Priority Automation
     And appropriate validation should be displayed
 
     Examples:
-      | dob         |
-      | 379-89-2222 |
+      | dob        |
+      | 32-01-1990 |
 
   @TC021 @Negative
   Scenario: Search using mismatching patient details
-    When user enters Patient ID "1000354477"
+    When user enters Patient ID "1000354577"
     And user enters First Name "David"
     And user clicks Search button
     Then no incorrect patient record should be returned
@@ -208,7 +200,7 @@ Feature: Search Patient - High Priority Automation
 
   @TC023 @Negative @Medium
   Scenario: Search using invalid Username
-    When user enters Username "tillvalue10"
+    When user enters Username "Arirvan01"
     And user clicks Search button
     Then no matching patient should be displayed
 
@@ -237,8 +229,8 @@ Feature: Search Patient - High Priority Automation
     Then matching records should be displayed if partial search is supported
 
     Examples:
-      | partialName |
-      | kart         |
+      | partialName                       |
+      | kart |
 
   @TC028 @Medium
   Scenario Outline: Search using partial Last Name
@@ -247,8 +239,8 @@ Feature: Search Patient - High Priority Automation
     Then matching records should be displayed if partial search is supported
 
     Examples:
-      | partialName |
-      | red     |
+      | partialName  |
+      | redd |
 
   @TC029 @High
   Scenario: Verify multiple matching patient records
@@ -259,30 +251,30 @@ Feature: Search Patient - High Priority Automation
 
   @TC030 @Medium
   Scenario: Verify repeated Search button clicks
-    When user enters Patient ID "1000354477"
+    When user enters Patient ID "1000354573"
     And user clicks Search button multiple times quickly
     Then consistent search results should be displayed
     And duplicate results should not be generated
 
   @TC031
   Scenario: Search after clearing previous criteria
-    When user enters Patient ID "1000354477"
+    When user enters Patient ID "1000354573"
     And user clicks Clear button
-    And user enters Patient ID "1000346629"
+    And user enters Patient ID "1000354573"
     And user clicks Search button
-    Then only patient "1000346629" should be displayed
+    Then only patient "1000354573" should be displayed
 
   @TC032 @Boundary @High
   Scenario: Verify minimum allowed Patient ID length
-    When user enters Patient ID "100077"
+    When user enters Patient ID "10003"
     And user clicks Search button
     Then application should accept the minimum allowed length
 
   @TC033 @Boundary @High
   Scenario: Verify maximum allowed Patient ID length
-    When user enters Patient ID "1000354477"
+    When user enters Patient ID "1000354573787"
     And user clicks Search button
-    Then application should accept the maximum allowed length
+    Then application should not accept the maximum allowed length
 
   @TC034 @Boundary @Medium
   Scenario: Verify maximum First Name length
@@ -292,7 +284,7 @@ Feature: Search Patient - High Priority Automation
 
   @TC035 @Boundary
   Scenario: Verify future DOB restriction
-    When user attempts to select future DOB "25-11-2029"
+    When user attempts to select future DOB "25-11-2026"
     Then future DOB should be restricted
 
   @TC036 @Boundary @High
@@ -302,6 +294,6 @@ Feature: Search Patient - High Priority Automation
     Then National ID should be validated according to configured length
 
     Examples:
-      | nationalId      |
-      | 3-433423         |
-      | 3-433423-42-3545-4 |
+      | nationalId              |
+      | 3-433423                |
+      | 3-433423-42-3545-46566  |

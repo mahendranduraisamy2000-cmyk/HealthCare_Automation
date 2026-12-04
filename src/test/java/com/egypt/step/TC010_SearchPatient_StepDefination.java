@@ -68,47 +68,52 @@ public class TC010_SearchPatient_StepDefination extends BaseClass {
 
     @When("user enters Patient ID {string}")
     public void user_enters_patient_id(String patientId) {
-        this.enteredPatientId = patientId;
-        getSearchPatientPage().enterPatientId(patientId);
+        String resolved = ConfigReader.resolve(patientId);
+        this.enteredPatientId = resolved;
+        getSearchPatientPage().enterPatientId(resolved);
     }
 
     @When("user enters National ID {string}")
     public void user_enters_national_id(String nationalId) {
-        this.enteredNationalId = nationalId;
-        getSearchPatientPage().enterNationalId(nationalId);
+        String resolved = ConfigReader.resolve(nationalId);
+        this.enteredNationalId = resolved;
+        getSearchPatientPage().enterNationalId(resolved);
     }
 
     @When("user enters First Name {string}")
     public void user_enters_first_name(String firstName) {
-        this.enteredFirstName = firstName;
-        getSearchPatientPage().enterFirstName(firstName);
+        String resolved = ConfigReader.resolve(firstName);
+        this.enteredFirstName = resolved;
+        getSearchPatientPage().enterFirstName(resolved);
     }
 
     @When("user enters Last Name {string}")
     public void user_enters_last_name(String lastName) {
-        this.enteredLastName = lastName;
-        getSearchPatientPage().enterLastName(lastName);
+        String resolved = ConfigReader.resolve(lastName);
+        this.enteredLastName = resolved;
+        getSearchPatientPage().enterLastName(resolved);
     }
 
     @When("user enters Username {string}")
     public void user_enters_username(String username) {
-        getSearchPatientPage().enterUsername(username);
+        getSearchPatientPage().enterUsername(ConfigReader.resolve(username));
     }
 
     @When("user enters Date of Birth {string}")
     public void user_enters_date_of_birth(String dob) {
-        this.enteredDob = dob;
-        getSearchPatientPage().enterDateOfBirth(dob);
+        String resolved = ConfigReader.resolve(dob);
+        this.enteredDob = resolved;
+        getSearchPatientPage().enterDateOfBirth(resolved);
     }
 
     @When("user selects Sports Type {string}")
     public void user_selects_sports_type(String sport) {
-        getSearchPatientPage().selectSportsType(sport);
+        getSearchPatientPage().selectSportsType(ConfigReader.resolve(sport));
     }
 
     @When("user selects Club or Team Name {string}")
     public void user_selects_club_or_team_name(String team) {
-        getSearchPatientPage().selectClubOrTeamName(team);
+        getSearchPatientPage().selectClubOrTeamName(ConfigReader.resolve(team));
     }
 
     @When("user clicks Search button")
@@ -154,40 +159,46 @@ public class TC010_SearchPatient_StepDefination extends BaseClass {
 
     @Then("matching patient {string} should be displayed")
     public void matching_patient_should_be_displayed(String patientName) {
-        Assert.assertTrue(getSearchPatientPage().isMatchingTextDisplayedInResults(patientName),
-                "Expected matching patient '" + patientName + "' to be displayed in results");
+        String expected = ConfigReader.resolve(patientName);
+        Assert.assertTrue(getSearchPatientPage().isMatchingTextDisplayedInResults(expected),
+                "Expected matching patient '" + expected + "' to be displayed in results");
     }
 
     @Then("matching First Name records {string} should be displayed")
     public void matching_first_name_records_should_be_displayed(String firstName) {
-        Assert.assertTrue(getSearchPatientPage().doAllRowsContainText(firstName),
-                "Expected all displayed records to match First Name: " + firstName);
+        String expected = ConfigReader.resolve(firstName);
+        Assert.assertTrue(getSearchPatientPage().doAllRowsContainText(expected),
+                "Expected all displayed records to match First Name: " + expected);
     }
 
     @Then("matching Last Name records {string} should be displayed")
     public void matching_last_name_records_should_be_displayed(String lastName) {
-        Assert.assertTrue(getSearchPatientPage().doAllRowsContainText(lastName),
-                "Expected all displayed records to match Last Name: " + lastName);
+        String expected = ConfigReader.resolve(lastName);
+        Assert.assertTrue(getSearchPatientPage().doAllRowsContainText(expected),
+                "Expected all displayed records to match Last Name: " + expected);
     }
 
     @Then("patients with Date of Birth {string} should be displayed")
     public void patients_with_date_of_birth_should_be_displayed(String dob) {
-        Assert.assertTrue(getSearchPatientPage().doAllRowsContainDob(dob),
-                "Expected all displayed records to match Date of Birth: " + dob);
+        String expected = ConfigReader.resolve(dob);
+        Assert.assertTrue(getSearchPatientPage().doAllRowsContainDob(expected),
+                "Expected all displayed records to match Date of Birth: " + expected);
     }
 
     @Then("patients associated with {string} should be displayed")
     public void patients_associated_with_should_be_displayed(String sport) {
+        String expected = ConfigReader.resolve(sport);
         SearchPatientPage page = getSearchPatientPage();
         Assert.assertTrue(page.hasSearchResults(),
-                "Expected patient records associated with sport '" + sport + "' to be displayed");
+                "Expected patient records associated with sport '" + expected + "' to be displayed");
     }
 
     @Then("patients associated with team {string} should be displayed")
     public void patients_associated_with_team_should_be_displayed(String team) {
+        String expected = ConfigReader.resolve(team);
         SearchPatientPage page = getSearchPatientPage();
         Assert.assertTrue(page.hasSearchResults(),
-                "Expected patient records associated with team '" + team + "' to be displayed");
+                "Expected patient records associated with team '" + expected + "' to be displayed");
     }
 
     @Then("patient matching all criteria should be displayed")
@@ -327,11 +338,12 @@ public class TC010_SearchPatient_StepDefination extends BaseClass {
 
     @Then("only patient {string} should be displayed")
     public void only_patient_should_be_displayed(String expectedPatientId) {
+        String expected = ConfigReader.resolve(expectedPatientId);
         List<String> rows = getSearchPatientPage().getSearchResultRowTexts();
         Assert.assertEquals(rows.size(), 1,
-                "Expected exactly one patient record for ID: " + expectedPatientId);
-        Assert.assertTrue(rows.get(0).toLowerCase().contains(expectedPatientId.toLowerCase()),
-                "Displayed patient record did not match expected Patient ID: " + expectedPatientId);
+                "Expected exactly one patient record for ID: " + expected);
+        Assert.assertTrue(rows.get(0).toLowerCase().contains(expected.toLowerCase()),
+                "Displayed patient record did not match expected Patient ID: " + expected);
     }
 
     @Then("future DOB should be restricted")
@@ -405,6 +417,15 @@ public class TC010_SearchPatient_StepDefination extends BaseClass {
         Assert.assertTrue(page.hasSearchResults() || page.isNoResultsMessageDisplayed()
                         || page.isSelectPatientPageDisplayed(),
                 "Application did not handle maximum Patient ID length search cleanly");
+    }
+
+    @Then("application should not accept the maximum allowed length")
+    public void application_should_not_accept_the_maximum_allowed_length() {
+        SearchPatientPage page = getSearchPatientPage();
+        Assert.assertTrue(
+                page.isInvalidInputRejectedOrHandled(enteredPatientId, page.getPatientIdValue()),
+                "Expected Patient ID exceeding maximum allowed length ('" + enteredPatientId
+                        + "') to be rejected, truncated, or show validation error");
     }
 
     @Then("application should accept the maximum supported length")

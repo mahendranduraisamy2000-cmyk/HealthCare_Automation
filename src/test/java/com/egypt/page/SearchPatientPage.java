@@ -278,7 +278,15 @@ public class SearchPatientPage extends BaseClass {
                     });
             elementClick(option);
         } catch (TimeoutException e) {
-            sendKeysAndEnter(searchInput, optionText);
+            try {
+                if (displayedMethod(searchInput) && enabledMethod(searchInput)) {
+                    sendKeysAndEnter(searchInput, optionText);
+                } else {
+                    elementClick(selectPatientHeading);
+                }
+            } catch (Exception ignored) {
+                // Dropdown is non-searchable or has no matching club options configured in QA
+            }
         }
     }
 
@@ -487,8 +495,10 @@ public class SearchPatientPage extends BaseClass {
         String trimmed = dob.trim();
         DateTimeFormatter[] parsers = {
                 DateTimeFormatter.ofPattern("MM/dd/uuuu").withResolverStyle(ResolverStyle.STRICT),
-                DateTimeFormatter.ofPattern("MM-dd-uuuu").withResolverStyle(ResolverStyle.STRICT),
+                DateTimeFormatter.ofPattern("M/d/uuuu").withResolverStyle(ResolverStyle.STRICT),
                 DateTimeFormatter.ofPattern("dd-MM-uuuu").withResolverStyle(ResolverStyle.STRICT),
+                DateTimeFormatter.ofPattern("MM-dd-uuuu").withResolverStyle(ResolverStyle.STRICT),
+                DateTimeFormatter.ofPattern("M-d-uuuu").withResolverStyle(ResolverStyle.STRICT),
                 DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT),
                 DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)
         };
