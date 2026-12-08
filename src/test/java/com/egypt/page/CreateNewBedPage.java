@@ -140,6 +140,10 @@ public class CreateNewBedPage extends BaseClass {
     private static final By MODAL_VALIDATION_ERRORS = By.xpath(
             MODAL_SCOPE + "//div[contains(@class,'ant-form-item-explain-error')][normalize-space()!='']");
     private static final By TOAST_MESSAGE = By.cssSelector(".ant-message-notice, .ant-notification-notice");
+    private static final By ERROR_FEEDBACK_NOTICE = By.cssSelector(
+            ".ant-message-error, .ant-message-warning, .ant-notification-notice-error, .ant-notification-notice-warning, .ant-alert-error, .ant-alert-warning");
+    private static final By LOCATION_SELECT_CONTAINER = By.xpath(
+            "//label[@for='oid']/ancestor::div[contains(@class,'ant-form-item')]//div[contains(@class,'ant-select')][1]");
 
     private static final String PAGE_REFRESH_MARKER_KEY = "__bedManagementNoRefreshToken";
 
@@ -560,9 +564,61 @@ public class CreateNewBedPage extends BaseClass {
         clearAndType(BED_NAME_INPUT, bedName);
     }
 
+    /**
+     * Clears the Bed Name input and types the exact raw value (including
+     * whitespace-only or boundary-length strings) without trimming.
+     */
+    public void enterBedNameRaw(String rawBedName) {
+        clearAndType(BED_NAME_INPUT, rawBedName);
+    }
+
     public String getBedNameValue() {
         String val = waitVisible(BED_NAME_INPUT).getDomProperty("value");
         return val == null ? "" : val.trim();
+    }
+
+    public String getBedNameRawValue() {
+        String val = waitVisible(BED_NAME_INPUT).getDomProperty("value");
+        return val == null ? "" : val;
+    }
+
+    /**
+     * Attempts to clear a pre-selected Location dropdown using Ant Design's
+     * clear icon ({@code .ant-select-clear}) when available. Returns true if
+     * Location is empty afterward.
+     */
+    public boolean clearLocationIfSelected() {
+        if (getSelectedLocationText().isEmpty()) {
+            return true;
+        }
+        try {
+            WebElement container = waitVisible(LOCATION_SELECT_CONTAINER);
+            moveToElement(container);
+            List<WebElement> clearBtns = container.findElements(By.cssSelector(".ant-select-clear"));
+            if (!clearBtns.isEmpty()) {
+                clickElementSafely(clearBtns.get(0));
+                waitShort(5).until(d -> getSelectedLocationText().isEmpty());
+            }
+        } catch (Exception ignored) {
+            // Dropdown may not enable allowClear
+        }
+        return getSelectedLocationText().isEmpty();
+    }
+
+    /**
+     * Waits explicitly for Building, Wing, Floor, or Room Charge (Per Day) to
+     * auto-populate dynamically after selecting a Room Name.
+     */
+    public boolean waitForRoomDetailsPopulated(String initialChargeText) {
+        try {
+            return Boolean.TRUE.equals(waitExplicit().until(d ->
+                    !getBuildingValue().isEmpty()
+                            || !getWingValue().isEmpty()
+                            || !getFloorValue().isEmpty()
+                            || (!getRoomChargeText().isEmpty() && !getRoomChargeText().equals(initialChargeText))));
+        } catch (TimeoutException e) {
+            return false;
+        }
     }
 
     public String getBuildingValue() {
@@ -606,7 +662,7 @@ public class CreateNewBedPage extends BaseClass {
         safeClick(CREATE_BED_BTN);
 
         return Boolean.TRUE.equals(waitExplicit().until(d -> {
-            if (!getVisibleFormValidationErrors().isEmpty()) {
+            if (!getVisibleFormValidationErrors().isEmpty() || isErrorFeedbackDisplayed()) {
                 return Boolean.FALSE;
             }
             if (isElementVisibleNow(TOAST_MESSAGE)) {
@@ -621,6 +677,83 @@ public class CreateNewBedPage extends BaseClass {
             }
             return null;
         }));
+    }
+
+    /**
+     * Waits explicitly for Create Bed submission to be rejected via inline
+     * Ant Design validation or an error/duplicate toast/alert while remaining
+     * on the Create New Bed page.
+     */
+    public boolean waitForCreateBedRejection() {
+        try {
+            return Boolean.TRUE.equals(waitShort(10).until(d -> {
+                if (!getVisibleFormValidationErrors().isEmpty() || isErrorFeedbackDisplayed()) {
+                    return Boolean.TRUE;
+                }
+                if (!isCreateNewBedFormLoaded()) {
+                    return Boolean.FALSE;
+                }
+                return null;
+            }));
+        } catch (TimeoutException e) {
+            return false;
+        }
+    }
+
+    public boolean isErrorFeedbackDisplayed() {
+        if (isElementVisibleNow(ERROR_FEEDBACK_NOTICE)) {
+            return true;
+        }
+        String toast = getVisibleToastTextNow().toLowerCase(Locale.ROOT);
+        return !toast.isEmpty() && (toast.contains("exist")
+                || toast.contains("duplicate")
+                || toast.contains("already")
+                || toast.contains("taken")
+                || toast.contains("invalid")
+                || toast.contains("error")
+                || toast.contains("fail")
+                || toast.contains("required")
+                || toast.contains("must")
+                || toast.contains("cannot")
+                || toast.contains("exceed")
+                || toast.contains("limit")
+                || toast.contains("negative")
+                || toast.contains("greater"));
+    }
+
+    public String getVisibleToastTextNow() {
+        StringBuilder sb = new StringBuilder();
+        for (WebElement el : driver.findElements(TOAST_MESSAGE)) {
+            try {
+                if (el.isDisplayed()) {
+                    String text = el.getText().trim();
+                    if (!text.isEmpty()) {
+                        if (sb.length() > 0) {
+                            sb.append(" | ");
+                        }
+                        sb.append(text);
+                    }
+                }
+            } catch (StaleElementReferenceException ignored) {
+                // Skip stale toast
+            }
+        }
+        for (WebElement el : driver.findElements(ERROR_FEEDBACK_NOTICE)) {
+            try {
+                if (el.isDisplayed()) {
+                    String text = el.getText().trim();
+                    if (!text.isEmpty() && sb.indexOf(text) < 0) {
+                        if (sb.length() > 0) {
+                            sb.append(" | ");
+                        }
+                        sb.append(text);
+                    }
+                }
+            } catch (StaleElementReferenceException ignored) {
+                // Skip stale alert
+            }
+        }
+        return sb.toString();
     }
 
     public void clickCancel() {
@@ -1063,6 +1196,51 @@ public class CreateNewBedPage extends BaseClass {
         }
     }
 
+    /**
+     * Types a raw charge value (negative, non-numeric, zero, or boundary
+     * decimal) into the Create Room modal Room Charge input and tabs out to
+     * trigger Ant Design InputNumber normalization/validation.
+     */
+    public void enterModalRoomChargeRaw(String rawCharge) {
+        WebElement input = waitExplicit().until(d -> findFirstVisibleElement(MODAL_ROOM_CHARGE_INPUT));
+        scrollIntoView(input);
+        try {
+            input.click();
+        } catch (ElementClickInterceptedException e) {
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", input);
+        }
+        input.sendKeys(Keys.chord(selectAllModifier(), "a"), Keys.BACK_SPACE);
+        if (rawCharge != null && !rawCharge.isEmpty()) {
+            input.sendKeys(rawCharge);
+        }
+        input.sendKeys(Keys.TAB);
+    }
+
+    public String getModalRoomChargeValue() {
+        WebElement input = findFirstVisibleElement(MODAL_ROOM_CHARGE_INPUT);
+        if (input == null) {
+            return "";
+        }
+        String val = input.getDomProperty("value");
+        return val == null ? "" : val.trim();
+    }
+
+    /**
+     * Captures live DOM attributes and current value of the Create Room modal's
+     * Room Charge input while the modal is open (for accurate validation reporting).
+     */
+    public String getModalRoomChargeInputDebugInfo() {
+        WebElement input = findFirstVisibleElement(MODAL_ROOM_CHARGE_INPUT);
+        if (input == null) {
+            return "input=not-found";
+        }
+        return "type=" + input.getDomAttribute("type")
+                + ", min=" + input.getDomAttribute("min")
+                + ", step=" + input.getDomAttribute("step")
+                + ", inputmode=" + input.getDomAttribute("inputmode")
+                + ", value='" + (input.getDomProperty("value") == null ? "" : input.getDomProperty("value")) + "'";
+    }
+
     public void enterModalBuilding(String building) {
         if (building != null && !building.trim().isEmpty()) {
             clearAndTypeVisibleModalInput(MODAL_BUILDING_INPUT, building);
@@ -1086,6 +1264,16 @@ public class CreateNewBedPage extends BaseClass {
     }
 
     public void clickModalCreateRoomSubmit() {
+        clickModalSaveRoomButtonOnly();
+        waitForCreateRoomModalToClose();
+    }
+
+    /**
+     * Clicks the visible Save Room submit button inside the Create Room modal
+     * without waiting for the modal to close (used by negative/validation tests
+     * that expect rejection feedback while the modal remains open).
+     */
+    public void clickModalSaveRoomButtonOnly() {
         WebElement submitBtn = waitExplicit().until(d -> findFirstVisibleElement(MODAL_CREATE_ROOM_BTN));
         scrollIntoView(submitBtn);
         try {
@@ -1093,7 +1281,79 @@ public class CreateNewBedPage extends BaseClass {
         } catch (Exception e) {
             ((JavascriptExecutor) driver).executeScript("arguments[0].click();", submitBtn);
         }
-        waitForCreateRoomModalToClose();
+    }
+
+    /**
+     * Waits explicitly for the Create Room modal submission to be rejected via
+     * modal inline validation or an error/duplicate toast while the modal stays
+     * open. Returns {@code false} if the modal unexpectedly closed cleanly.
+     */
+    public boolean waitForModalRejection() {
+        try {
+            return Boolean.TRUE.equals(waitShort(8).until(d -> {
+                if (!getModalValidationErrors().isEmpty() || isErrorFeedbackDisplayed()) {
+                    return Boolean.TRUE;
+                }
+                if (!isCreateRoomModalOpen()) {
+                    return Boolean.FALSE;
+                }
+                return null;
+            }));
+        } catch (TimeoutException e) {
+            return isCreateRoomModalOpen();
+        }
+    }
+
+    /**
+     * Performs a quick check (without waiting the full explicit timeout) for
+     * whether a room name appears in the Room Name dropdown, suitable for
+     * negative assertions such as verifying a canceled room was not saved.
+     */
+    public boolean isRoomPresentInRoomNameDropdownNow(String roomName) {
+        openAntSelectAndGetPopup(ROOM_NAME_DROPDOWN_SELECTOR);
+
+        List<WebElement> roomInputs = driver.findElements(ROOM_NAME_INPUT);
+        if (!roomInputs.isEmpty()) {
+            WebElement input = roomInputs.get(0);
+            if (!"true".equalsIgnoreCase(input.getDomProperty("readOnly"))) {
+                try {
+                    input.sendKeys(Keys.chord(selectAllModifier(), "a"), Keys.BACK_SPACE);
+                    input.sendKeys(roomName);
+                } catch (Exception ignored) {
+                    // Non-searchable dropdown
+                }
+            }
+        }
+
+        boolean found;
+        try {
+            found = Boolean.TRUE.equals(waitShort(3).until(d -> {
+                List<WebElement> popups = d.findElements(VISIBLE_DROPDOWN_POPUP);
+                for (int i = popups.size() - 1; i >= 0; i--) {
+                    WebElement popup = popups.get(i);
+                    try {
+                        if (!popup.isDisplayed()) {
+                            continue;
+                        }
+                        for (WebElement opt : popup.findElements(DROPDOWN_OPTION_ITEMS)) {
+                            String label = extractOptionLabel(opt);
+                            if (label.equalsIgnoreCase(roomName.trim())
+                                    || label.toLowerCase(Locale.ROOT).contains(roomName.trim().toLowerCase(Locale.ROOT))) {
+                                return true;
+                            }
+                        }
+                    } catch (StaleElementReferenceException ignored) {
+                        // Retry
+                    }
+                }
+                return false;
+            }));
+        } catch (TimeoutException e) {
+            found = false;
+        } finally {
+            closeOpenDropdownWithEscape();
+        }
+        return found;
     }
 
     public void clickModalCancel() {

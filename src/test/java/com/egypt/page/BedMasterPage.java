@@ -99,6 +99,8 @@ public class BedMasterPage extends BaseClass {
     private static final By TABLE_HEADERS = By.cssSelector(".ant-table-thead th");
     private static final By TABLE_ROWS = By.cssSelector(".ant-table-tbody tr.ant-table-row");
     private static final By TABLE_EMPTY_STATE = By.cssSelector(".ant-table-tbody .ant-empty, .ant-empty-description");
+    private static final By ERROR_ALERT_OR_TOAST = By.cssSelector(
+            ".ant-message-error, .ant-notification-notice-error, .ant-alert-error");
 
     private static final String ROW_EDIT_BUTTON_XPATH =
             "//tr[contains(@class,'ant-table-row')][.//td[contains(normalize-space(),'%s')]]//button[.//span[normalize-space()='Edit']]";
@@ -660,6 +662,50 @@ public class BedMasterPage extends BaseClass {
 
     public boolean isEmptyStateDisplayed() {
         return isElementVisibleNow(TABLE_EMPTY_STATE);
+    }
+
+    public boolean isErrorAlertDisplayed() {
+        return isElementVisibleNow(ERROR_ALERT_OR_TOAST);
+    }
+
+    /**
+     * Explicitly waits for a non-matching search to render zero data rows or
+     * Ant Design's empty state, retrying Search once if needed.
+     */
+    public boolean waitForEmptySearchResults() {
+        try {
+            return Boolean.TRUE.equals(waitShort(8).until(d ->
+                    getResultRowCount() == 0 || isEmptyStateDisplayed()));
+        } catch (TimeoutException firstAttempt) {
+            safeClick(SEARCH_BTN);
+            waitForTableToSettle();
+            try {
+                return Boolean.TRUE.equals(waitShort(10).until(d ->
+                        getResultRowCount() == 0 || isEmptyStateDisplayed()));
+            } catch (TimeoutException secondAttempt) {
+                return getResultRowCount() == 0 || isEmptyStateDisplayed();
+            }
+        }
+    }
+
+    /**
+     * Explicitly waits until at least one data row is rendered in the Bed
+     * Master results table. If the table remains empty after Clear (because
+     * Clear resets filter inputs without auto-refreshing the table), triggers
+     * Search so the table reloads cleanly.
+     */
+    public boolean waitForTableRowsLoaded() {
+        try {
+            return Boolean.TRUE.equals(waitShort(3).until(d -> getResultRowCount() > 0));
+        } catch (TimeoutException notAutoReloadedAfterClear) {
+            safeClick(SEARCH_BTN);
+            waitForTableToSettle();
+            try {
+                return Boolean.TRUE.equals(waitExplicit().until(d -> getResultRowCount() > 0));
+            } catch (TimeoutException e) {
+                return false;
+            }
+        }
     }
 
     public List<String> getAllTableRowsText() {
