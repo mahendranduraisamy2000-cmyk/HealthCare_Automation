@@ -27,6 +27,8 @@ public class TC006_ScheduleAppointment_StepDefination extends BaseClass {
 	private List<String> capturedDropdownOptions;
 	private List<String> initialGridHeaders;
 	private String initialPhysician;
+	private String capturedPalFirstApptId;
+	private String capturedPalApptId;
 
 	private String resolveFaker(String value) {
 		if (value == null) return "";
@@ -39,6 +41,10 @@ public class TC006_ScheduleAppointment_StepDefination extends BaseClass {
 					return "NoSuchPat" + FAKER.number().digits(8);
 				case "${faker.comment}":
 					return "QA Appt " + FAKER.lorem().word() + " " + FAKER.number().digits(4);
+				case "${faker.invalidPatientId}":
+					return "99" + FAKER.number().digits(8);
+				case "${faker.alphaPatientId}":
+					return FAKER.letterify("??????").toUpperCase(Locale.ENGLISH);
 				default:
 					return value;
 			}
@@ -394,6 +400,244 @@ public class TC006_ScheduleAppointment_StepDefination extends BaseClass {
 		Assert.assertTrue(
 			stayed,
 			"[SCHEDULE APPOINTMENT BUG - SA46] Clicking 'Print Superbill' with no appointment selected should block with a validation message, but navigated to: " + getApplnUrl()
+		);
+	}
+
+	// ---------- Patient Appointments List Submodule (@SA48 - @SA60) ----------
+	@Then("Patient Appointments List page should load with header, Patient Information for {string}, and all 8 columns")
+	public void pal_should_load_with_header_patient_info_and_columns(String expectedPatientName) {
+		page().waitForPatientAppointmentsListWithRows();
+		Assert.assertTrue(page().isPalHeaderAndSubtitleDisplayed(),
+			"Expected 'Patient Appointments List' heading, subtitle, and 'Go Back' button to be displayed.");
+		String info = page().getPalPatientInfoText();
+		Assert.assertTrue(info.contains(expectedPatientName),
+			"Expected Patient Information card to contain '" + expectedPatientName + "', found: " + info);
+		Assert.assertFalse(page().getPalPatientInfoFieldValue("Patient ID").isEmpty(),
+			"Expected Patient ID to be populated in Patient Information card.");
+		Assert.assertFalse(page().getPalPatientInfoFieldValue("Phone").isEmpty(),
+			"Expected Phone to be populated in Patient Information card.");
+		Assert.assertFalse(page().getPalPatientInfoFieldValue("National ID / SSN").isEmpty(),
+			"Expected National ID / SSN to be populated in Patient Information card.");
+		List<String> headers = page().getPalTableHeaders();
+		String joined = String.join(" | ", headers).toUpperCase(Locale.ENGLISH);
+		for (String col : new String[]{"APPT ID", "DATE", "TIME", "LOCATION", "PHYSICIAN", "REASON", "STATUS", "ACTIONS"}) {
+			Assert.assertTrue(joined.contains(col),
+				"Expected column '" + col + "' in Patient Appointments List headers: " + headers);
+		}
+		Assert.assertTrue(page().getPalRowCount() > 0, "Expected at least 1 appointment row in Patient Appointments List.");
+	}
+
+	@When("User navigates to page {int} and back to page 1 in Patient Appointments List")
+	public void user_navigates_pages_in_pal(int targetPage) {
+		page().waitForPatientAppointmentsListWithRows();
+		Assert.assertEquals(page().getPalRowCount(), 10, "Expected 10 rows on Page 1 by default.");
+		Assert.assertTrue(page().isPalPrevPageDisabled(), "Expected Previous button to be disabled on Page 1.");
+		capturedPalFirstApptId = page().getPalFirstRowApptId();
+		page().clickPalPageNumber(targetPage);
+		new WebDriverWait(driver, Duration.ofSeconds(10))
+			.until(d -> !page().getPalFirstRowApptId().equals(capturedPalFirstApptId));
+		String page2First = page().getPalFirstRowApptId();
+		Assert.assertNotEquals(page2First, capturedPalFirstApptId,
+			"Expected Page " + targetPage + " to display a different first Appointment ID than Page 1.");
+		page().clickPalPrevPage();
+		new WebDriverWait(driver, Duration.ofSeconds(10))
+			.until(d -> page().getPalFirstRowApptId().equals(capturedPalFirstApptId));
+	}
+
+	@Then("Patient Appointments List should return to Page 1 with original first appointment")
+	public void pal_should_return_to_page_1() {
+		Assert.assertEquals(page().getPalFirstRowApptId(), capturedPalFirstApptId,
+			"Expected Previous button to return to Page 1 first appointment.");
+		Assert.assertTrue(page().isPalPrevPageDisabled(), "Expected Previous button to be disabled again on Page 1.");
+	}
+
+	@When("User clicks Go Back on Patient Appointments List")
+	public void user_clicks_go_back_on_pal() {
+		page().waitForPatientAppointmentsListLoaded();
+		page().clickButton("Go Back");
+	}
+
+	@Then("User should return to Schedule Appointment with patient {string} still selected")
+	public void user_should_return_to_schedule_appointment_with_patient(String expectedFirstName) {
+		WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+		wait.until(ExpectedConditions.urlContains("/appointment/new-horizontal"));
+		wait.until(d -> !page().getFieldValueById("patientid").trim().isEmpty());
+		Assert.assertEquals(page().getFieldValueById("firstName").trim(), expectedFirstName,
+			"Expected selected patient First Name to be preserved after clicking Go Back.");
+	}
+
+	@When("User clicks Cancel on the first row in Patient Appointments List")
+	public void user_clicks_cancel_on_first_row_in_pal() {
+		page().waitForPatientAppointmentsListWithRows();
+		capturedPalApptId = page().getPalFirstRowApptId();
+		page().clickPalRowAction(1, "Cancel");
+	}
+
+	@Then("Cancel confirmation modal {string} should appear with No and Yes, Cancel buttons")
+	public void cancel_confirmation_modal_should_appear(String expectedTitle) {
+		String title = page().waitForModalTitle();
+		Assert.assertTrue(title.contains(expectedTitle),
+			"Expected modal title containing '" + expectedTitle + "', found: " + title);
+		String modalText = page().getVisibleModalText();
+		Assert.assertTrue(modalText.contains("Are you sure you want to cancel this appointment?"),
+			"Expected cancel confirmation prompt, found: " + modalText);
+		Assert.assertTrue(modalText.contains("No") && modalText.contains("Yes, Cancel"),
+			"Expected 'No' and 'Yes, Cancel' buttons in modal, found: " + modalText);
+	}
+
+	@When("User clicks modal button {string} on Patient Appointments List")
+	public void user_clicks_modal_button_on_pal(String buttonText) {
+		page().clickModalButton(buttonText);
+	}
+
+	@Then("Cancel confirmation modal should close and appointment status should remain unchanged")
+	public void cancel_modal_should_close_and_status_unchanged() {
+		new WebDriverWait(driver, Duration.ofSeconds(10))
+			.until(d -> !page().isAnyModalVisible());
+		Assert.assertFalse(page().isAnyModalVisible(), "Expected Cancel confirmation modal to close after clicking No.");
+		Assert.assertEquals(page().getPalRowStatusByApptId(capturedPalApptId), "PEN",
+			"Expected appointment " + capturedPalApptId + " to remain PEN after dismissing cancel modal.");
+	}
+
+	@When("User confirms cancellation of the top appointment in Patient Appointments List")
+	public void user_confirms_cancellation_of_top_appointment() {
+		page().waitForPatientAppointmentsListWithRows();
+		capturedPalApptId = page().getPalFirstRowApptId();
+		Assert.assertEquals(page().getPalRowStatusByApptId(capturedPalApptId), "PEN",
+			"Expected newly booked top appointment " + capturedPalApptId + " to have status PEN before cancellation.");
+		page().clickPalRowAction(1, "Cancel");
+		page().waitForModalTitle();
+		page().clickModalButton("Yes, Cancel");
+	}
+
+	@Then("Cancelled appointment toast {string} should appear and row status should update to {string}")
+	public void cancelled_toast_and_status_update(String expectedToast, String expectedStatus) {
+		String toast = page().waitForToastContaining(expectedToast);
+		Assert.assertTrue(toast.toLowerCase().contains(expectedToast.toLowerCase()),
+			"Expected toast containing '" + expectedToast + "', found: " + toast);
+		new WebDriverWait(driver, Duration.ofSeconds(10))
+			.until(d -> expectedStatus.equalsIgnoreCase(page().getPalRowStatusByApptId(capturedPalApptId)));
+		Assert.assertEquals(page().getPalRowStatusByApptId(capturedPalApptId), expectedStatus,
+			"Expected appointment " + capturedPalApptId + " status to update to '" + expectedStatus + "'.");
+	}
+
+	@When("User opens Patient Appointments List directly with query {string}")
+	public void user_opens_pal_directly_with_query(String query) {
+		String resolved = query;
+		if (query.contains("${faker.invalidPatientId}")) {
+			resolved = query.replace("${faker.invalidPatientId}", resolveFaker("${faker.invalidPatientId}"));
+		}
+		if (query.contains("${faker.alphaPatientId}")) {
+			resolved = query.replace("${faker.alphaPatientId}", resolveFaker("${faker.alphaPatientId}"));
+		}
+		page().openPatientAppointmentsListDirectly(resolved);
+	}
+
+	@Then("Patient Appointments List should safely display empty message {string}")
+	public void pal_should_display_empty_message(String expectedEmptyMsg) {
+		new WebDriverWait(driver, Duration.ofSeconds(10))
+			.until(d -> page().getPalTableText().contains(expectedEmptyMsg));
+		Assert.assertTrue(page().getPalTableText().contains(expectedEmptyMsg),
+			"Expected empty state message '" + expectedEmptyMsg + "', found: " + page().getPalTableText());
+		Assert.assertEquals(page().getPalRowCount(), 0, "Expected 0 appointment rows for invalid/missing patient.");
+	}
+
+	@Then("Patient Appointments List should sanitize XSS and display real patient name {string}")
+	public void pal_should_sanitize_xss_and_display_real_name(String expectedRealName) {
+		Assert.assertFalse(page().isAnyAlertPresent(), "Unexpected JS alert executed from patientName query param!");
+		new WebDriverWait(driver, Duration.ofSeconds(10))
+			.until(d -> page().getPalPatientInfoText().contains(expectedRealName));
+		Assert.assertTrue(page().getPalPatientInfoText().contains(expectedRealName),
+			"Expected backend Patient Name '" + expectedRealName + "' instead of tampered URL param. Found: " + page().getPalPatientInfoText());
+	}
+
+	@When("User opens Patient Appointments List directly without login for patient {string}")
+	public void user_opens_pal_without_login(String pid) {
+		page().openPatientAppointmentsListWithoutLogin(pid);
+	}
+
+	@Then("Patient Appointments List page should remain usable at tablet resolution without overflow")
+	public void pal_should_remain_usable_at_tablet_resolution() {
+		Assert.assertTrue(page().isPalHeaderAndSubtitleDisplayed(), "Expected PAL header and Go Back visible at 1024x768.");
+		Assert.assertFalse(page().hasHorizontalOverflow(), "Expected no horizontal overflow on Patient Appointments List at 1024x768.");
+	}
+
+	// ---------- Patient Appointments List Bug Assertions (@ScheduleAppointmentBug) ----------
+	@When("User clicks Reschedule on the first row in Patient Appointments List")
+	public void user_clicks_reschedule_on_first_row_in_pal() {
+		page().waitForPatientAppointmentsListWithRows();
+		capturedPalApptId = page().getPalFirstRowApptId();
+		page().clickPalRowAction(1, "Reschedule");
+		new WebDriverWait(driver, Duration.ofSeconds(15))
+			.until(ExpectedConditions.urlContains("/appointment/reschedule/"));
+	}
+
+	@Then("Reschedule action should open a working Reschedule Appointment page instead of 404")
+	public void reschedule_action_should_not_return_404() {
+		String mainText = page().getMainContentText();
+		boolean is404 = mainText.contains("404") || mainText.contains("Page Not Found");
+		Assert.assertFalse(
+			is404,
+			"[SCHEDULE APPOINTMENT BUG - SA56] Clicking 'Reschedule' on Appt ID " + capturedPalApptId
+				+ " navigated to '" + getApplnUrl() + "' which renders '404 Page Not Found' instead of a working Reschedule flow."
+		);
+	}
+
+	@Then("Already cancelled appointment in Patient Appointments List should disable Cancel and Reschedule buttons")
+	public void already_cancelled_appointment_should_disable_actions() {
+		page().waitForPatientAppointmentsListWithRows();
+		String cancelledId = page().findFirstCancelledApptId();
+		Assert.assertFalse(cancelledId.isEmpty(), "Expected at least one cancelled ('C') appointment row to verify action button states.");
+		boolean cancelDisabled = page().isPalButtonDisabledForApptId(cancelledId, "Cancel");
+		boolean reschDisabled = page().isPalButtonDisabledForApptId(cancelledId, "Reschedule");
+		Assert.assertTrue(
+			cancelDisabled && reschDisabled,
+			"[SCHEDULE APPOINTMENT BUG - SA57] Already-cancelled appointment (Appt ID " + cancelledId
+				+ ", Status=C) still has Cancel(disabled=" + cancelDisabled + ") and Reschedule(disabled=" + reschDisabled + ") enabled."
+		);
+	}
+
+	@When("User selects page size {string} in Patient Appointments List")
+	public void user_selects_page_size_in_pal(String pageSizeOption) {
+		page().waitForPatientAppointmentsListWithRows();
+		page().selectPalPageSize(pageSizeOption);
+	}
+
+	@Then("Patient Appointments List should update to show more than 10 rows and display {string}")
+	public void pal_should_update_page_size(String expectedSizeText) {
+		String selected = page().getPalSelectedPageSizeText();
+		int rows = page().getPalRowCount();
+		Assert.assertTrue(
+			selected.contains(expectedSizeText) && rows > 10,
+			"[SCHEDULE APPOINTMENT BUG - SA58] Selecting '" + expectedSizeText
+				+ "' in Patient Appointments List pagination did not take effect: selector remained '" + selected + "' with only " + rows + " rows displayed."
+		);
+	}
+
+	@Then("Patient Information card DOB should use MM\\/DD\\/YYYY format matching Schedule Appointment")
+	public void pal_dob_should_match_mm_dd_yyyy_format() {
+		page().waitForPatientAppointmentsListWithRows();
+		String dobVal = page().getPalPatientInfoFieldValue("DOB");
+		Assert.assertTrue(
+			dobVal.matches("\\d{2}/\\d{2}/\\d{4}"),
+			"[SCHEDULE APPOINTMENT BUG - SA59] Patient Information card DOB uses ISO format '" + dobVal
+				+ "' instead of MM/DD/YYYY format used across Schedule Appointment and the Appointments table."
+		);
+	}
+
+	@Then("Past-date appointments in Patient Appointments List should disable Reschedule and Cancel buttons")
+	public void past_date_appointments_should_disable_actions() {
+		page().waitForPatientAppointmentsListWithRows();
+		String rowDateStr = page().getPalRowDate(1);
+		LocalDate rowDate = LocalDate.parse(rowDateStr, DateTimeFormatter.ofPattern("MM/dd/yyyy"));
+		Assert.assertTrue(rowDate.isBefore(LocalDate.now()),
+			"Expected test row date (" + rowDateStr + ") to be in the past.");
+		boolean cancelDisabled = page().isPalRowButtonDisabled(1, "Cancel");
+		boolean reschDisabled = page().isPalRowButtonDisabled(1, "Reschedule");
+		Assert.assertTrue(
+			cancelDisabled && reschDisabled,
+			"[SCHEDULE APPOINTMENT BUG - SA60] Past-date appointment on " + rowDateStr
+				+ " still has Reschedule(disabled=" + reschDisabled + ") and Cancel(disabled=" + cancelDisabled + ") enabled."
 		);
 	}
 }

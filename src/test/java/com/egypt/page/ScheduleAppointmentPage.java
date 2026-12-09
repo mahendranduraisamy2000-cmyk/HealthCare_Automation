@@ -63,7 +63,7 @@ public class ScheduleAppointmentPage extends BaseClass {
 
     // ---------- Common AntD Locators ----------
     private static final String TOAST_NOTICES = "//div[contains(@class,'ant-message-notice')]";
-    private static final String MODAL_TITLE = "//div[contains(@class,'ant-modal-title')]";
+    private static final String MODAL_TITLE = "//*[contains(@class,'ant-modal-title') or contains(@class,'ant-modal-confirm-title')]";
     private static final String MODAL_CONTENT = "//div[contains(@class,'ant-modal-content')]";
     private static final String VISIBLE_DROPDOWN_OPTIONS = "(//div[contains(@class,'ant-select-dropdown') and not(contains(@class,'ant-select-dropdown-hidden'))])[last()]//div[contains(@class,'ant-select-item-option')]";
     private static final String VISIBLE_DROPDOWN_OPTION_EXACT = "(//div[contains(@class,'ant-select-dropdown') and not(contains(@class,'ant-select-dropdown-hidden'))])[last()]//div[contains(@class,'ant-select-item-option') and normalize-space()='%s']";
@@ -361,17 +361,32 @@ public class ScheduleAppointmentPage extends BaseClass {
     public void clickFirstAvailableGridSlot() {
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
         wait.until(d -> getAvailableSlotCount() > 0);
-        WebElement cell = driver.findElements(By.xpath(AVAILABLE_GRID_CELLS)).get(0);
-        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", cell);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                List<WebElement> cells = driver.findElements(By.xpath(AVAILABLE_GRID_CELLS));
+                WebElement cell = cells.get(0);
+                ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", cell);
+                break;
+            } catch (org.openqa.selenium.StaleElementReferenceException ignored) {
+                wait.until(d -> getAvailableSlotCount() > 0);
+            }
+        }
         wait.until(d -> !getFieldValueById("appdate").trim().isEmpty());
     }
 
     public void clickLastAvailableGridSlot() {
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
         wait.until(d -> getAvailableSlotCount() > 0);
-        List<WebElement> cells = driver.findElements(By.xpath(AVAILABLE_GRID_CELLS));
-        WebElement cell = cells.get(cells.size() - 1);
-        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", cell);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                List<WebElement> cells = driver.findElements(By.xpath(AVAILABLE_GRID_CELLS));
+                WebElement cell = cells.get(cells.size() - 1);
+                ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", cell);
+                break;
+            } catch (org.openqa.selenium.StaleElementReferenceException ignored) {
+                wait.until(d -> getAvailableSlotCount() > 0);
+            }
+        }
         wait.until(d -> !getFieldValueById("appdate").trim().isEmpty());
     }
 
@@ -436,6 +451,15 @@ public class ScheduleAppointmentPage extends BaseClass {
         return getVisibleToastsNow();
     }
 
+    public String waitForToastContaining(String expectedSubstring) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        try {
+            wait.until(d -> getVisibleToastsNow().toLowerCase().contains(expectedSubstring.toLowerCase()));
+        } catch (Exception ignored) {
+        }
+        return getVisibleToastsNow();
+    }
+
     public String getVisibleToastsNow() {
         Object res = ((JavascriptExecutor) driver).executeScript(
             "return Array.from(document.querySelectorAll('.ant-message-notice'))" +
@@ -448,18 +472,25 @@ public class ScheduleAppointmentPage extends BaseClass {
 
     public String waitForModalTitle() {
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        WebElement title = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(MODAL_TITLE)));
-        return title.getText().trim();
+        wait.until(d -> !getVisibleModalText().isEmpty());
+        List<WebElement> titles = driver.findElements(By.xpath(MODAL_TITLE));
+        for (WebElement t : titles) {
+            try {
+                if (t.isDisplayed() && !t.getText().trim().isEmpty()) {
+                    return t.getText().trim();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return getVisibleModalText();
     }
 
     public String getVisibleModalText() {
-        List<WebElement> modals = driver.findElements(By.xpath(MODAL_CONTENT));
-        for (WebElement m : modals) {
-            if (m.isDisplayed()) {
-                return m.getText().replaceAll("\\s+", " ").trim();
-            }
-        }
-        return "";
+        Object res = ((JavascriptExecutor) driver).executeScript(
+            "var ms = Array.from(document.querySelectorAll('.ant-modal-content')).filter(function(e){ return e.offsetParent !== null && e.innerText.trim().length > 0; });" +
+            "return ms.length ? ms[ms.length - 1].innerText.replace(/\\s+/g,' ').trim() : '';"
+        );
+        return res == null ? "" : String.valueOf(res);
     }
 
     public void confirmBookingModalIfVisible() {
@@ -482,5 +513,229 @@ public class ScheduleAppointmentPage extends BaseClass {
             "return document.documentElement.scrollWidth > (document.documentElement.clientWidth + 40);"
         );
         return Boolean.TRUE.equals(res);
+    }
+
+    // ---------- Patient Appointments List Submodule (/patient/view-appointment) ----------
+    private static final String PAL_HEADING = "//h2[contains(normalize-space(),'Patient Appointments List')]";
+    private static final String PAL_SUBTITLE = "//span[contains(@class,'ant-typography-secondary') and contains(normalize-space(),'View, Reschedule, or Cancel Appointments')]";
+    private static final String PAL_PATIENT_INFO_CARD = "//div[contains(@class,'ant-descriptions')]";
+    private static final String PAL_TABLE_HEADERS = "//div[contains(@class,'ant-table')]//thead//th";
+    private static final String PAL_TABLE_ROWS = "//tbody[contains(@class,'ant-table-tbody')]//tr[contains(@class,'ant-table-row')]";
+    private static final String PAL_PAGINATION_PREV = "//li[contains(@class,'ant-pagination-prev')]";
+    private static final String PAL_PAGINATION_NEXT = "//li[contains(@class,'ant-pagination-next')]";
+    private static final String PAL_SIZE_SELECTOR = "//li[contains(@class,'ant-pagination-options')]//div[contains(@class,'ant-select-selector')]";
+    private static final String PAL_SIZE_SELECTED_TEXT = "//li[contains(@class,'ant-pagination-options')]//span[contains(@class,'ant-select-selection-item')]";
+
+    public void waitForPatientAppointmentsListLoaded() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+        wait.until(ExpectedConditions.urlContains("/patient/view-appointment"));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(PAL_HEADING)));
+        wait.until(d -> d.findElements(By.xpath(PAL_TABLE_ROWS)).size() > 0
+            || d.getPageSource().contains("No appointments found for this patient."));
+    }
+
+    public void waitForPatientAppointmentsListWithRows() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+        wait.until(ExpectedConditions.urlContains("/patient/view-appointment"));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(PAL_HEADING)));
+        wait.until(d -> d.findElements(By.xpath(PAL_TABLE_ROWS)).size() > 0);
+    }
+
+    public void openPatientAppointmentsListDirectly(String querySuffix) {
+        String url = ConfigReader.get("app.url") + "/patient/view-appointment" + (querySuffix == null ? "" : querySuffix);
+        enterApplnUrl(url);
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(PAL_HEADING)));
+    }
+
+    public void openPatientAppointmentsListWithoutLogin(String pid) {
+        driver.manage().deleteAllCookies();
+        ((JavascriptExecutor) driver).executeScript("window.localStorage.clear(); window.sessionStorage.clear();");
+        enterApplnUrl(ConfigReader.get("app.url") + "/patient/view-appointment?pid=" + pid);
+        new WebDriverWait(driver, Duration.ofSeconds(15))
+            .until(ExpectedConditions.urlContains("/login"));
+    }
+
+    public boolean isPalHeaderAndSubtitleDisplayed() {
+        List<WebElement> h = driver.findElements(By.xpath(PAL_HEADING));
+        List<WebElement> s = driver.findElements(By.xpath(PAL_SUBTITLE));
+        return !h.isEmpty() && displayedMethod(h.get(0))
+            && !s.isEmpty() && displayedMethod(s.get(0))
+            && isButtonDisplayed("Go Back");
+    }
+
+    public String getPalPatientInfoText() {
+        List<WebElement> cards = driver.findElements(By.xpath(PAL_PATIENT_INFO_CARD));
+        if (cards.isEmpty()) return "";
+        return cards.get(0).getText().replaceAll("\\s+", " ").trim();
+    }
+
+    public String getPalPatientInfoFieldValue(String label) {
+        List<WebElement> vals = driver.findElements(By.xpath(
+            "//div[contains(@class,'ant-descriptions')]//span[contains(@class,'ant-descriptions-item-label') and normalize-space()='"
+                + label + "']/following-sibling::span[contains(@class,'ant-descriptions-item-content')]"
+        ));
+        return vals.isEmpty() ? "" : vals.get(0).getText().trim();
+    }
+
+    public List<String> getPalTableHeaders() {
+        List<WebElement> ths = driver.findElements(By.xpath(PAL_TABLE_HEADERS));
+        List<String> headers = new ArrayList<>();
+        for (WebElement th : ths) {
+            String t = th.getText().replaceAll("\\s+", " ").trim();
+            if (!t.isEmpty()) {
+                headers.add(t);
+            }
+        }
+        return headers;
+    }
+
+    public int getPalRowCount() {
+        return driver.findElements(By.xpath(PAL_TABLE_ROWS)).size();
+    }
+
+    public String getPalFirstRowApptId() {
+        List<WebElement> rows = driver.findElements(By.xpath(PAL_TABLE_ROWS));
+        if (rows.isEmpty()) return "";
+        return rows.get(0).findElement(By.cssSelector("td:first-child")).getText().trim();
+    }
+
+    public String getPalRowStatusByApptId(String apptId) {
+        List<WebElement> rows = driver.findElements(By.xpath(
+            PAL_TABLE_ROWS + "[td[1][normalize-space()='" + apptId + "']]"
+        ));
+        if (rows.isEmpty()) return "";
+        List<WebElement> tds = rows.get(0).findElements(By.tagName("td"));
+        return tds.size() >= 7 ? tds.get(6).getText().trim() : "";
+    }
+
+    public boolean isPalButtonDisabledForApptId(String apptId, String buttonText) {
+        List<WebElement> btns = driver.findElements(By.xpath(
+            PAL_TABLE_ROWS + "[td[1][normalize-space()='" + apptId + "']]//button[contains(.,'" + buttonText + "')]"
+        ));
+        if (btns.isEmpty()) return true;
+        return !btns.get(0).isEnabled() || btns.get(0).getDomAttribute("disabled") != null;
+    }
+
+    public boolean isPalRowButtonDisabled(int oneBasedRowIndex, String buttonText) {
+        List<WebElement> btns = driver.findElements(By.xpath(
+            "(" + PAL_TABLE_ROWS + ")[" + oneBasedRowIndex + "]//button[contains(.,'" + buttonText + "')]"
+        ));
+        if (btns.isEmpty()) return true;
+        return !btns.get(0).isEnabled() || btns.get(0).getDomAttribute("disabled") != null;
+    }
+
+    public String getPalRowDate(int oneBasedRowIndex) {
+        List<WebElement> cells = driver.findElements(By.xpath(
+            "(" + PAL_TABLE_ROWS + ")[" + oneBasedRowIndex + "]//td[2]"
+        ));
+        return cells.isEmpty() ? "" : cells.get(0).getText().trim();
+    }
+
+    public void clickPalRowAction(int oneBasedRowIndex, String buttonText) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        WebElement btn = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+            "(" + PAL_TABLE_ROWS + ")[" + oneBasedRowIndex + "]//button[contains(.,'" + buttonText + "')]"
+        )));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", btn);
+    }
+
+    public void clickPalActionForApptId(String apptId, String buttonText) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        WebElement btn = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+            PAL_TABLE_ROWS + "[td[1][normalize-space()='" + apptId + "']]//button[contains(.,'" + buttonText + "')]"
+        )));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", btn);
+    }
+
+    public void clickModalButton(String buttonText) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait.until(d -> !getVisibleModalText().isEmpty());
+        WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+            "(//div[contains(@class,'ant-modal-content')]//button[normalize-space()='" + buttonText
+                + "' or .//span[normalize-space()='" + buttonText + "']])[last()]"
+        )));
+        jsClick(btn);
+    }
+
+    public boolean isAnyModalVisible() {
+        return !getVisibleModalText().isEmpty();
+    }
+
+    public boolean isPalPrevPageDisabled() {
+        WebElement prev = driver.findElement(By.xpath(PAL_PAGINATION_PREV));
+        String cls = prev.getDomAttribute("class");
+        String aria = prev.getDomAttribute("aria-disabled");
+        return (cls != null && cls.contains("ant-pagination-disabled")) || "true".equalsIgnoreCase(aria);
+    }
+
+    public void clickPalPageNumber(int pageNum) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement item = wait.until(ExpectedConditions.presenceOfElementLocated(
+            By.cssSelector(".ant-pagination-item-" + pageNum)
+        ));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", item);
+    }
+
+    public void clickPalPrevPage() {
+        WebElement btn = driver.findElement(By.xpath(PAL_PAGINATION_PREV + "//button"));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", btn);
+    }
+
+    public void clickPalNextPage() {
+        WebElement btn = driver.findElement(By.xpath(PAL_PAGINATION_NEXT + "//button"));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", btn);
+    }
+
+    public void selectPalPageSize(String optionText) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement sel = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(PAL_SIZE_SELECTOR)));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'});", sel);
+        try {
+            wait.until(ExpectedConditions.elementToBeClickable(sel)).click();
+        } catch (ElementClickInterceptedException e) {
+            ((JavascriptExecutor) driver).executeScript(
+                "arguments[0].dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); arguments[0].click();", sel
+            );
+        }
+        WebElement opt = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+            "(//div[contains(@class,'ant-select-dropdown') and not(contains(@class,'ant-select-dropdown-hidden'))])[last()]//div[contains(@class,'ant-select-item-option') and contains(.,'" + optionText + "')]"
+        )));
+        try {
+            opt.click();
+        } catch (ElementClickInterceptedException e) {
+            jsClick(opt);
+        }
+    }
+
+    public String getPalSelectedPageSizeText() {
+        List<WebElement> items = driver.findElements(By.xpath(PAL_SIZE_SELECTED_TEXT));
+        return items.isEmpty() ? "" : items.get(0).getText().trim();
+    }
+
+    public String getPalTableText() {
+        List<WebElement> tables = driver.findElements(By.cssSelector(".ant-table"));
+        return tables.isEmpty() ? "" : tables.get(0).getText().replaceAll("\\s+", " ").trim();
+    }
+
+    public String getMainContentText() {
+        Object res = ((JavascriptExecutor) driver).executeScript(
+            "var m = document.querySelector('main, .ant-layout-content'); return m ? m.innerText.replace(/\\s+/g,' ').trim() : document.body.innerText.replace(/\\s+/g,' ').trim();"
+        );
+        return res == null ? "" : String.valueOf(res);
+    }
+
+    public String findFirstCancelledApptId() {
+        List<WebElement> rows = driver.findElements(By.xpath(PAL_TABLE_ROWS));
+        for (WebElement row : rows) {
+            List<WebElement> tds = row.findElements(By.tagName("td"));
+            if (tds.size() >= 7) {
+                String st = tds.get(6).getText().trim();
+                if ("C".equalsIgnoreCase(st) || "CAN".equalsIgnoreCase(st) || st.toLowerCase().contains("cancel")) {
+                    return tds.get(0).getText().trim();
+                }
+            }
+        }
+        return "";
     }
 }

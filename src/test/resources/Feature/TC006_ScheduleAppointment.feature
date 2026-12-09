@@ -346,3 +346,112 @@ Feature: Schedule Appointment
     When User navigates to Schedule Appointment page
     And User resizes browser viewport to tablet width 1024x768
     Then Schedule Appointment page should remain usable at tablet resolution
+
+  # ---------- Patient Appointments List Submodule (Pat Appts) ----------
+  @SA48 @PatientAppointmentList @high
+  Scenario: SA48 - Patient Appointments List displays header, Patient Information card, and all 8 columns
+    When User navigates to Schedule Appointment page
+    And User enters "Jeeva" into Schedule Appointment field "firstName"
+    And User clicks Schedule Appointment button "Search Patient"
+    And User selects the first matching patient from search results
+    And User clicks Schedule Appointment button "Pat Appts"
+    Then Patient Appointments List page should load with header, Patient Information for "Jeeva raj", and all 8 columns
+
+  @SA49 @PatientAppointmentList @high
+  Scenario: SA49 - Patient Appointments List pagination navigates between pages and back
+    When User navigates to Schedule Appointment page
+    And User enters "Jeeva" into Schedule Appointment field "firstName"
+    And User clicks Schedule Appointment button "Search Patient"
+    And User selects the first matching patient from search results
+    And User clicks Schedule Appointment button "Pat Appts"
+    And User navigates to page 2 and back to page 1 in Patient Appointments List
+    Then Patient Appointments List should return to Page 1 with original first appointment
+
+  @SA50 @PatientAppointmentList @high
+  Scenario: SA50 - Go Back button returns to Schedule Appointment preserving selected patient
+    When User navigates to Schedule Appointment page
+    And User enters "Jeeva" into Schedule Appointment field "firstName"
+    And User clicks Schedule Appointment button "Search Patient"
+    And User selects the first matching patient from search results
+    And User clicks Schedule Appointment button "Pat Appts"
+    And User clicks Go Back on Patient Appointments List
+    Then User should return to Schedule Appointment with patient "Jeeva" still selected
+
+  @SA51 @PatientAppointmentList @high
+  Scenario: SA51 - Cancel confirmation modal dismisses safely when clicking No
+    When User navigates to Schedule Appointment page
+    And User enters "Jeeva" into Schedule Appointment field "firstName"
+    And User clicks Schedule Appointment button "Search Patient"
+    And User selects the first matching patient from search results
+    And User clicks Schedule Appointment button "Pat Appts"
+    And User clicks Cancel on the first row in Patient Appointments List
+    Then Cancel confirmation modal "Confirm Cancel Appointment" should appear with No and Yes, Cancel buttons
+    When User clicks modal button "No" on Patient Appointments List
+    Then Cancel confirmation modal should close and appointment status should remain unchanged
+
+  @SA52 @PatientAppointmentList @high
+  Scenario: SA52 - End-to-end Book appointment, verify in Patient Appointments List, and cancel via Yes, Cancel
+    When User navigates to Schedule Appointment page
+    And User enters "Ahad" into Schedule Appointment field "firstName"
+    And User clicks Schedule Appointment button "Search Patient"
+    And User selects the first matching patient from search results
+    And User clicks the last Available slot in the weekly grid
+    And User selects Schedule Appointment dropdown "proreason" option "F/U-Follow Up"
+    And User enters "${faker.comment}" into Schedule Appointment field "comments"
+    And User clicks Schedule Appointment button "+ New App"
+    And User confirms appointment booking if confirmation modal appears
+    Then Schedule Appointment toast message containing "Appointment created successfully" should be displayed
+    When User clicks Schedule Appointment button "Pat Appts"
+    And User confirms cancellation of the top appointment in Patient Appointments List
+    Then Cancelled appointment toast "Appointment cancelled successfully" should appear and row status should update to "C"
+
+  @SA53 @PatientAppointmentList @medium
+  Scenario: SA53 - Direct access with missing, non-existent, and alphabetic Patient ID handled safely
+    When User opens Patient Appointments List directly with query ""
+    Then Patient Appointments List should safely display empty message "No appointments found for this patient."
+    When User opens Patient Appointments List directly with query "?pid=${faker.invalidPatientId}"
+    Then Schedule Appointment toast message containing "Failed to load patient appointments" should be displayed
+    And Patient Appointments List should safely display empty message "No appointments found for this patient."
+    When User opens Patient Appointments List directly with query "?pid=${faker.alphaPatientId}"
+    Then Schedule Appointment toast message containing "Failed to load patient appointments" should be displayed
+    And Patient Appointments List should safely display empty message "No appointments found for this patient."
+
+  @SA54 @PatientAppointmentList @high
+  Scenario: SA54 - XSS in patientName query param is sanitized and unauthenticated access redirects to login
+    When User opens Patient Appointments List directly with query "?pid=1000354577&patientName=%3Cscript%3Ealert(1)%3C/script%3E"
+    Then Patient Appointments List should sanitize XSS and display real patient name "Jeeva raj"
+    When User opens Patient Appointments List directly without login for patient "1000354577"
+    Then User should be redirected to login page for Schedule Appointment
+
+  @SA55 @PatientAppointmentList @low
+  Scenario: SA55 - Patient Appointments List responsive layout remains usable at tablet resolution
+    When User opens Patient Appointments List directly with query "?pid=1000354577&patientName=Jeeva%20raj"
+    And User resizes browser viewport to tablet width 1024x768
+    Then Patient Appointments List page should remain usable at tablet resolution without overflow
+
+  @SA56 @PatientAppointmentList @high @ScheduleAppointmentBug
+  Scenario: SA56 - Clicking Reschedule should open working Reschedule Appointment page instead of 404
+    When User opens Patient Appointments List directly with query "?pid=1000354577&patientName=Jeeva%20raj"
+    And User clicks Reschedule on the first row in Patient Appointments List
+    Then Reschedule action should open a working Reschedule Appointment page instead of 404
+
+  @SA57 @PatientAppointmentList @high @ScheduleAppointmentBug
+  Scenario: SA57 - Already cancelled appointment should disable Cancel and Reschedule buttons
+    When User opens Patient Appointments List directly with query "?pid=1000350462&patientName=Ahad%20Aasif"
+    Then Already cancelled appointment in Patient Appointments List should disable Cancel and Reschedule buttons
+
+  @SA58 @PatientAppointmentList @medium @ScheduleAppointmentBug
+  Scenario: SA58 - Pagination page size selector should update rows displayed when selecting 20 / page
+    When User opens Patient Appointments List directly with query "?pid=1000354577&patientName=Jeeva%20raj"
+    And User selects page size "20 / page" in Patient Appointments List
+    Then Patient Appointments List should update to show more than 10 rows and display "20 / page"
+
+  @SA59 @PatientAppointmentList @low @ScheduleAppointmentBug
+  Scenario: SA59 - Patient Information card DOB should match MM/DD/YYYY format used across Schedule Appointment
+    When User opens Patient Appointments List directly with query "?pid=1000354577&patientName=Jeeva%20raj"
+    Then Patient Information card DOB should use MM/DD/YYYY format matching Schedule Appointment
+
+  @SA60 @PatientAppointmentList @medium @ScheduleAppointmentBug
+  Scenario: SA60 - Past-date appointments should disable Reschedule and Cancel buttons
+    When User opens Patient Appointments List directly with query "?pid=1000349776&patientName=ASI%20patient"
+    Then Past-date appointments in Patient Appointments List should disable Reschedule and Cancel buttons
