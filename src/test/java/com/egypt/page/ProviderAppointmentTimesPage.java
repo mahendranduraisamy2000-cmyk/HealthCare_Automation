@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.openqa.selenium.Alert;
 import org.openqa.selenium.By;
@@ -38,6 +39,7 @@ public class ProviderAppointmentTimesPage extends BaseClass {
 
 	private static final Duration EXPLICIT_TIMEOUT = Duration.ofSeconds(15);
 	private static final Faker FAKER = new Faker(Locale.ENGLISH);
+	private static final AtomicInteger REASON_SEQ = new AtomicInteger(0);
 
 	// ---------------- Sidebar Navigation Locators ----------------
 	private static final By PRACTICE_DETAILS_MENU = By.xpath(
@@ -1041,16 +1043,26 @@ public class ProviderAppointmentTimesPage extends BaseClass {
 	// DataFaker Synthetic Data Generators (HIPAA Safe - Zero Real PII)
 	// =========================================================================
 
+	/**
+	 * Generates a unique synthetic Appt Reason using DataFaker + a timestamp/sequence token,
+	 * strictly capped at 32 characters (matching #apptrsn maxlength="32") so repeated or
+	 * parallel test runs never collide with duplicate-reason checks (TC043).
+	 */
 	public String generateSyntheticReason() {
 		String raw = FAKER.medical().symptoms().replaceAll("[^A-Za-z0-9 ]", "").trim();
-		if (raw.length() > 14) {
-			raw = raw.substring(0, 14).trim();
+		if (raw.length() > 12) {
+			raw = raw.substring(0, 12).trim();
 		}
 		if (raw.isEmpty()) {
 			raw = "Consult";
 		}
-		int suffix = FAKER.number().numberBetween(1000, 9999);
-		return "PAT " + raw + " " + suffix;
+		long timeSlice = System.currentTimeMillis() % 1_679_616L; // 4-char base36 window
+		int seq = REASON_SEQ.incrementAndGet() % 1296;            // 2-char base36 sequence
+		String uniqueToken = String.format("%4s%2s",
+				Long.toString(timeSlice, 36).toUpperCase(Locale.ROOT),
+				Integer.toString(seq, 36).toUpperCase(Locale.ROOT)).replace(' ', '0');
+		String reason = "PAT " + raw + " " + uniqueToken;
+		return reason.length() > 32 ? reason.substring(0, 32).trim() : reason;
 	}
 
 	public String generateValidMinutes() {

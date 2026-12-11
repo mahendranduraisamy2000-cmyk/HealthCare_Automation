@@ -387,8 +387,9 @@ public class TC017_ProviderAppointmentTimes_StepDefination extends BaseClass {
 	// Create, Clear, Cancel (TC018 - TC020)
 	// =========================================================================
 
-	@When("the user submits a valid Provider Appointment Time configuration using DataFaker")
-	public void the_user_submits_a_valid_provider_appointment_time_configuration_using_datafaker(DataTable dataTable) {
+	@When("the user submits a valid Provider Appointment Time with a unique DataFaker Appt Reason")
+	public void the_user_submits_a_valid_provider_appointment_time_with_a_unique_datafaker_appt_reason(
+			DataTable dataTable) {
 		Map<String, String> row = dataTable.asMaps(String.class, String.class).get(0);
 		String minutes = row.get("Minutes");
 		String shift = row.get("MaxPerShift");
@@ -396,7 +397,10 @@ public class TC017_ProviderAppointmentTimes_StepDefination extends BaseClass {
 
 		activeRecord.clear();
 		activeRecord.putAll(page().createSyntheticRecord(DEFAULT_LOCATION, DEFAULT_PROVIDER, minutes, shift, color));
-		createdReasonsToClean.add(activeRecord.get("reason"));
+		String generatedReason = activeRecord.get("reason");
+		Assert.assertTrue(generatedReason != null && !generatedReason.isEmpty() && generatedReason.length() <= 32,
+				"Generated DataFaker Appt Reason must be non-empty and <= 32 chars, got: '" + generatedReason + "'");
+		createdReasonsToClean.add(generatedReason);
 	}
 
 	@Then("the appointment reason should be created successfully with a confirmation message")

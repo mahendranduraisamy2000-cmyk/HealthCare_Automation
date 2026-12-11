@@ -1,5 +1,14 @@
 @ProviderAppointmentTimes
 Feature: Provider Appointment Times Management (Create, Copy, Search, Modify, Review, Delete & Validations)
+  Tag Strategy:
+    - @Smoke      : Tight critical path only (TC001 Open, TC018 Create, TC026 Search, TC034 Modify & Save, TC039 Delete)
+    - @Sanity     : Core functional flows and field validations
+    - @Regression : Full suite (TC001-TC046)
+
+  Test Data & Preconditions:
+    - Synthetic Appt Reason values are generated via DataFaker with a unique timestamp + sequence suffix
+      (<= 32 chars to match input maxlength) so repeated or parallel runs never collide with duplicate checks (TC043).
+    - All synthetic records created during a scenario are automatically deleted in the @After cleanup hook.
 
   Background:
     Given the user is logged into the application for Provider Appointment Times
@@ -9,7 +18,7 @@ Feature: Provider Appointment Times Management (Create, Copy, Search, Modify, Re
     When the user navigates to Practice Details and opens Provider Appt Times
     Then the Create Provider Appointment Times page should open without errors
 
-  @Smoke @Sanity @Regression @PAT002
+  @Sanity @Regression @PAT002
   Scenario: TC002 - Verify that all required fields are displayed on the create page
     Given the user is on the Create Provider Appointment Times page
     Then all required Provider Appointment Times fields should be displayed on the create page
@@ -108,7 +117,7 @@ Feature: Provider Appointment Times Management (Create, Copy, Search, Modify, Re
     When the user selects color "Orange" in the Provider Appt Times Color dropdown
     Then the selected color "Orange" should be displayed in the Color field
 
-  @Smoke @Sanity @Regression @PAT017
+  @Sanity @Regression @PAT017
   Scenario: TC017 - Verify that the form cannot be submitted when mandatory fields are empty
     Given the user is on the Create Provider Appointment Times page
     When the user leaves all Provider Appt Times mandatory fields empty and clicks Submit
@@ -117,9 +126,9 @@ Feature: Provider Appointment Times Management (Create, Copy, Search, Modify, Re
   @Smoke @Sanity @Regression @PAT018
   Scenario: TC018 - Verify that an appointment reason can be created with valid details
     Given the user is on the Create Provider Appointment Times page
-    When the user submits a valid Provider Appointment Time configuration using DataFaker
-      | Minutes | MaxPerShift | Color |
-      | 20      | 6           | Green |
+    When the user submits a valid Provider Appointment Time with a unique DataFaker Appt Reason
+      | ApptReasonPattern             | Minutes | MaxPerShift | Color |
+      | PAT <fakerSymptom> <uniqueId> | 20      | 6           | Green |
     Then the appointment reason should be created successfully with a confirmation message
 
   @Regression @PAT019
@@ -183,7 +192,7 @@ Feature: Provider Appointment Times Management (Create, Copy, Search, Modify, Re
       | COLOR                   |
       | ACTION                  |
 
-  @Smoke @Sanity @Regression @PAT028
+  @Sanity @Regression @PAT028
   Scenario: TC028 - Verify that the created appointment reason appears in search results
     Given the user creates a synthetic Provider Appointment Time record
     When the user opens the Provider Appt Times search page
