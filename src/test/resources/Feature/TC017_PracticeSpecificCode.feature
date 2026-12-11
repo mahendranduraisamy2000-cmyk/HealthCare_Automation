@@ -257,7 +257,7 @@ Feature: Search/Modify - Billing Details - Practice Specific Code (TC01 to TC65)
   @Edge @Security @High @PSC_TC47 @PSC_TC48 @PSC_TC49
   Scenario: TC47_TC48_TC49 - Max length, Arabic/multiline/XSS/SQLi inputs, Clear, Cancel, and double-click Submit idempotency
     Given Office Manager is on Practice Specific Code Create page
-    When User tests oversized text, Arabic text, multiline text, and XSS/SQLi payloads on Create CPT Code
+    When User tests oversized text, Arabic text, multiline text, and XSS and SQLi payloads on Create CPT Code
     Then Practice Specific Code form should remain safe from XSS and database errors
     When User clicks Clear on Practice Specific Code form page
     Then Practice Specific Code form editable fields should clear cleanly

@@ -792,11 +792,11 @@ public class TC017_PracticeSpecificCode_StepDefination extends BaseClass {
                 "Date validation caused a crash/500 error. Feedback: " + lastSubmitFeedback);
     }
 
-    @When("User tests oversized text, Arabic text, multiline text, and XSS\\/SQLi payloads on Create CPT Code")
+    @When("User tests oversized text, Arabic text, multiline text, and XSS and SQLi payloads on Create CPT Code")
     public void user_tests_edge_text_payloads() {
         formPage().selectCodeType("CPT");
         formPage().enterModifier("MOD-" + "X".repeat(30));
-        formPage().enterDescription("فحص طبي للمريض\nLine 2 <script>alert(1)</script>");
+        formPage().enterDescription("\u0641\u062d\u0635 \u0637\u0628\u064a \u0644\u0644\u0645\u0631\u064a\u0636\nLine 2 <script>alert(1)</script>");
         formPage().enterRemarks("' OR 1=1 -- " + "R".repeat(120));
     }
 
