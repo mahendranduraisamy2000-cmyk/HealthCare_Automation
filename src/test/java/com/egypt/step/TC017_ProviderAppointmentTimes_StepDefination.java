@@ -45,7 +45,7 @@ public class TC017_ProviderAppointmentTimes_StepDefination extends BaseClass {
 
 	private ProviderAppointmentTimesPage page() {
 		if (patPage == null) {
-			patPage = new ProviderAppointmentTimesPage(driver);
+			patPage = new ProviderAppointmentTimesPage(getDriver());
 		}
 		return patPage;
 	}
@@ -56,7 +56,7 @@ public class TC017_ProviderAppointmentTimes_StepDefination extends BaseClass {
 	 */
 	@After(value = "@ProviderAppointmentTimes", order = 20000)
 	public void cleanupCreatedSyntheticRecords() {
-		if (driver != null && !createdReasonsToClean.isEmpty()) {
+		if (getDriver() != null && !createdReasonsToClean.isEmpty()) {
 			try {
 				page().deleteAllMatchingReasonsSafely(createdReasonsToClean);
 			} catch (Exception ignored) {
@@ -72,7 +72,7 @@ public class TC017_ProviderAppointmentTimes_StepDefination extends BaseClass {
 
 	@Given("the user is logged into the application for Provider Appointment Times")
 	public void the_user_is_logged_into_the_application_for_provider_appointment_times() {
-		if (driver == null) {
+		if (getDriver() == null) {
 			browserLaunch();
 			maximizeWindow();
 		}
