@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="HealthCare Automation Parallel Suite" parallel="tests" thread-count="3" data-provider-thread-count="3">
+    <test name="Cucumber Parallel Scenarios">
+        <classes>
+            <class name="com.egypt.runner.TestRunnerClass"/>
+        </classes>
+    </test>
+</suite>

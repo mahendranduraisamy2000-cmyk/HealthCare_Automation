@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.testng.Assert;
 
@@ -26,8 +27,8 @@ public class TC007_Physician_StepDefination extends BaseClass {
 	 * Shared across scenarios in the same test run for future search / view /
 	 * modify scenarios.
 	 */
-	public static final Map<String, String> SAVED_PHYSICIAN = new LinkedHashMap<>();
-	public static final Map<String, String> CREATED_LOCATION = new LinkedHashMap<>();
+	public static final Map<String, String> SAVED_PHYSICIAN = new ConcurrentHashMap<>();
+	public static final Map<String, String> CREATED_LOCATION = new ConcurrentHashMap<>();
 
 	PhysicianPage physicianPage;
 	OfficeLocationPage officeLocationPage;

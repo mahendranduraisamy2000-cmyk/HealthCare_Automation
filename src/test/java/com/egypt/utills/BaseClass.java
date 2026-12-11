@@ -3,6 +3,8 @@ package com.egypt.utills;
 import java.io.File;
 //import java.io.IOException;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.text.SimpleDateFormat;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import org.openqa.selenium.Alert;
 import org.openqa.selenium.By;
 import org.openqa.selenium.ElementClickInterceptedException;
 import org.openqa.selenium.ElementNotInteractableException;
+import org.openqa.selenium.HasCapabilities;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.NoSuchElementException;
@@ -26,8 +29,11 @@ import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.WrapsDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.interactions.Interactive;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.FluentWait;
 import org.openqa.selenium.support.ui.Select;
@@ -35,7 +41,17 @@ import org.openqa.selenium.support.ui.Wait;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 public class BaseClass {
-	public static  WebDriver driver;
+	private static final ThreadLocal<WebDriver> DRIVER_TL = new ThreadLocal<>();
+
+	private static final WebDriver THREAD_LOCAL_PROXY = createThreadLocalDriverProxy();
+
+	/**
+	 * ThreadLocal-delegating WebDriver proxy kept on the legacy static `driver` field so
+	 * every step/page class referencing `BaseClass.driver` automatically uses its own thread's
+	 * browser session during parallel execution.
+	 */
+	public static WebDriver driver = THREAD_LOCAL_PROXY;
+
 	Alert alert;
 	JavascriptExecutor js;
 	Select s;
@@ -43,6 +59,76 @@ public class BaseClass {
 	Actions actions;
 	
 	int milliSeconds= 5000;
+
+	private static WebDriver createThreadLocalDriverProxy() {
+		return (WebDriver) Proxy.newProxyInstance(
+				BaseClass.class.getClassLoader(),
+				new Class<?>[] {
+						WebDriver.class,
+						JavascriptExecutor.class,
+						TakesScreenshot.class,
+						HasCapabilities.class,
+						Interactive.class,
+						WrapsDriver.class
+				},
+				(proxy, method, args) -> {
+					String name = method.getName();
+					if ("getWrappedDriver".equals(name)) {
+						return DRIVER_TL.get();
+					}
+					if ("toString".equals(name)) {
+						WebDriver target = DRIVER_TL.get();
+						return target == null ? "ThreadLocalWebDriverProxy[null]" : target.toString();
+					}
+					if ("hashCode".equals(name)) {
+						WebDriver target = DRIVER_TL.get();
+						return target == null ? System.identityHashCode(proxy) : target.hashCode();
+					}
+					if ("equals".equals(name) && args != null && args.length == 1) {
+						if (proxy == args[0]) {
+							return true;
+						}
+						WebDriver target = DRIVER_TL.get();
+						return target != null && target.equals(args[0]);
+					}
+					WebDriver target = DRIVER_TL.get();
+					if (target == null) {
+						throw new IllegalStateException(
+								"WebDriver is not initialized for thread [" + Thread.currentThread().getName()
+										+ "]. Ensure browserLaunch() is called before interacting with driver.");
+					}
+					try {
+						return method.invoke(target, args);
+					} catch (InvocationTargetException e) {
+						throw e.getTargetException();
+					}
+				});
+	}
+
+	public static WebDriver getDriver() {
+		return DRIVER_TL.get();
+	}
+
+	public static void setDriver(WebDriver webDriver) {
+		if (webDriver == null) {
+			DRIVER_TL.remove();
+		} else {
+			DRIVER_TL.set(webDriver);
+		}
+		driver = THREAD_LOCAL_PROXY;
+	}
+
+	public static void quitDriver() {
+		WebDriver current = DRIVER_TL.get();
+		DRIVER_TL.remove();
+		if (current != null) {
+			try {
+				current.quit();
+			} catch (Exception e) {
+				System.out.println("Browser already closed: " + e.getMessage());
+			}
+		}
+	}
 	//Create Cell 
 //	public void createCellAndSetData(String sheetName, int rownum, int cellnum, String data) throws IOException {
 //		File file = new File(
@@ -117,20 +203,28 @@ public class BaseClass {
 //		}
 //		return res;
 //	}
-	//1. Chrome Driver
-		public static  void browserLaunch() {
-			driver = new ChromeDriver();
+	//1. Chrome Driver (ThreadLocal isolated for parallel execution; supports -Dheadless=true for CI/CD)
+		public static void browserLaunch() {
+			if (getDriver() != null) {
+				quitDriver();
+			}
+			ChromeOptions options = new ChromeOptions();
+			boolean headless = "true".equalsIgnoreCase(System.getProperty("headless", "false"));
+			if (headless) {
+				options.addArguments("--headless=new", "--window-size=1920,1080", "--no-sandbox", "--disable-dev-shm-usage");
+			}
+			setDriver(new ChromeDriver(options));
 		}
 
 	//2. get Url
-		public static  void enterApplnUrl(String url) {
-			driver.get(url);
+		public static void enterApplnUrl(String url) {
+			getDriver().get(url);
 		}
 
 		
 	//3. maximize
-		public static   void maximizeWindow() {
-			driver.manage().window().maximize();
+		public static void maximizeWindow() {
+			getDriver().manage().window().maximize();
 		}
 
 	//4.sendkeys
@@ -153,43 +247,37 @@ public class BaseClass {
 
 	//6. Get title
 		public String getTitle() {
-			String title = driver.getTitle();
-			return title;
+			return getDriver().getTitle();
 		}
 
 	//7. find the locator by Id
 		public WebElement findLocatorById(String attributeValue) {
-			WebElement element = driver.findElement(By.id(attributeValue));
-			return element;
+			return getDriver().findElement(By.id(attributeValue));
 		}
 
 	//8. find the locator by Name
 		public WebElement findLocatorByName(String attributeValue) {
-			WebElement element = driver.findElement(By.name(attributeValue));
-			return element;
+			return getDriver().findElement(By.name(attributeValue));
 		}
 
 	//9.find the locator by ClassName
 		public WebElement findLocatorByClassName(String attributeValue) {
-			WebElement element = driver.findElement(By.className(attributeValue));
-			return element;
+			return getDriver().findElement(By.className(attributeValue));
 		}
 
 	//10. find the locator by Xpath
 		public  WebElement findLocatorByXpath(String exp) {
-			WebElement element = driver.findElement(By.xpath(exp));
-			return element;
+			return getDriver().findElement(By.xpath(exp));
 		}
 
 	//11. Current Url
 		public String getApplnUrl() {
-			String currentUrl = driver.getCurrentUrl();
-			return currentUrl;
+			return getDriver().getCurrentUrl();
 		}
 
 	//12. Close Window
 		public static void closeWindow() {
-			driver.quit();
+			quitDriver();
 		}
 
 	//13. Get Text
@@ -216,8 +304,8 @@ public class BaseClass {
 
 		// 16. Alert accept
 		public void alertDriverAccept() {
-			alert = driver.switchTo().alert();
-			alert.accept();
+			Alert localAlert = getDriver().switchTo().alert();
+			localAlert.accept();
 
 		}
 
@@ -242,8 +330,8 @@ public class BaseClass {
 		// 17. Alert dismiss
 
 		public void alertDriverDismiss() {
-			alert = driver.switchTo().alert();
-			alert.dismiss();
+			Alert localAlert = getDriver().switchTo().alert();
+			localAlert.dismiss();
 		}
 
 		// 18. Select By Visisble Text
@@ -280,33 +368,33 @@ public class BaseClass {
 		public void jsInsertValue(WebElement element, String data) {
 			webdriverWait(10, element);
 
-			js = (JavascriptExecutor) driver;
-			js.executeScript("arguments[0].setAttribute('value', '" + data + "')", element);
+			JavascriptExecutor localJs = (JavascriptExecutor) getDriver();
+			localJs.executeScript("arguments[0].setAttribute('value', '" + data + "')", element);
 
 		}
 
 		// 22. JS click
 		public void jsClick(WebElement element) {
 
-			js = (JavascriptExecutor) driver;
-			js.executeScript("arguments[0].click()", element);
+			JavascriptExecutor localJs = (JavascriptExecutor) getDriver();
+			localJs.executeScript("arguments[0].click()", element);
 		}
 
 		// 23. Frame Using by Index
 		public void frameIndex(int index) {
 
-			driver.switchTo().frame(index);
+			getDriver().switchTo().frame(index);
 		}
 
 		// 24. Frame Using by name
 		public void frameName(String name) {
-			driver.switchTo().frame(name);
+			getDriver().switchTo().frame(name);
 
 		}
 
 		// 25. Frame Using by element
 		public void frameElement(WebElement element) {
-			driver.switchTo().frame(element);
+			getDriver().switchTo().frame(element);
 		}
 		// 26. Enabled
 
@@ -383,7 +471,7 @@ public class BaseClass {
 
 		public static  void implicitlyWait(long sec) {
 
-			driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(sec));
+			getDriver().manage().timeouts().implicitlyWait(Duration.ofSeconds(sec));
 		}
 		
 		// Thread sleep
@@ -398,7 +486,7 @@ public class BaseClass {
 		// 33. WebdriveWait
 
 		public  WebElement webdriverWait(long sec, WebElement element) {
-			WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(sec));
+			WebDriverWait wait = new WebDriverWait(getDriver(), Duration.ofSeconds(sec));
 			WebElement time = wait.until(ExpectedConditions.visibilityOf(element));
 			return time;
 		}
@@ -406,13 +494,13 @@ public class BaseClass {
 		//33.1. Webdriver Wait to be click
 		
 		public WebElement clickableOfElementWait(long sec, WebElement element) {
-			WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(sec));
+			WebDriverWait wait = new WebDriverWait(getDriver(), Duration.ofSeconds(sec));
 			return wait.until(ExpectedConditions.elementToBeClickable(element));
 		}
 
 		// 34. FluentWait
 		public void fluentWait(long sec, long sec1) {
-			Wait wait = new FluentWait(driver).withTimeout(Duration.ofSeconds(sec)).pollingEvery(Duration.ofSeconds(sec1))
+			Wait wait = new FluentWait(getDriver()).withTimeout(Duration.ofSeconds(sec)).pollingEvery(Duration.ofSeconds(sec1))
 					.ignoring(Throwable.class);
 		}
 
@@ -462,8 +550,8 @@ public class BaseClass {
 		// 40. screenshot
 		public void getScreenShot(String name) throws IOException {
 
-			ts = (TakesScreenshot) driver;
-			File screenshotAs = ts.getScreenshotAs(OutputType.FILE);
+			TakesScreenshot localTs = (TakesScreenshot) getDriver();
+			File screenshotAs = localTs.getScreenshotAs(OutputType.FILE);
 			
 			FileUtils.copyFile(screenshotAs,
 					new File("C:\\Users\\User\\eclipse-workspacemagi\\OMRBranchSeleniumTasks_Mahendran\\"+name+".png"));
@@ -485,29 +573,25 @@ public class BaseClass {
 		// 42. MouseOverActions
 		public void moveToElement(WebElement element) {
 			webdriverWait(20, element);
-			actions = new Actions(driver);
-			actions.moveToElement(element).perform();
+			new Actions(getDriver()).moveToElement(element).perform();
 		}
 
 		// 43. dragAndDrop
 		public void dragAndDrop(WebElement element, WebElement element2) {
 			webdriverWait(20, element);
-			actions = new Actions(driver);
-			actions.dragAndDrop(element, element2).perform();
+			new Actions(getDriver()).dragAndDrop(element, element2).perform();
 		}
 
 		// 44. RightClick
 		public void rightClick(WebElement element) {
 			webdriverWait(20, element);
-			actions = new Actions(driver);
-			actions.contextClick(element).perform();
+			new Actions(getDriver()).contextClick(element).perform();
 		}
 
 		// 45.doubleClick
 		public void doubleClick(WebElement element) {
 			webdriverWait(20, element);
-			actions = new Actions(driver);
-			actions.doubleClick(element).perform();
+			new Actions(getDriver()).doubleClick(element).perform();
 		}
 
 		// 46. sendkey with enter
@@ -521,37 +605,34 @@ public class BaseClass {
 
 		// 47. Navigation Commands
 		public void goToUrl(String url) {
-			driver.navigate().to(url);
+			getDriver().navigate().to(url);
 		}
 
 		public void back() {
-			driver.navigate().back();
+			getDriver().navigate().back();
 		}
 
 		public void forward() {
-			driver.navigate().forward();
+			getDriver().navigate().forward();
 		}
 
 		public void refresh() {
-			driver.navigate().refresh();
+			getDriver().navigate().refresh();
 		}
 
 		// 48. Scroll down and Scroll up
 		public void scrollDownAndScrollUp(boolean con, WebElement element) {
-			js = (JavascriptExecutor) driver;
-			js.executeScript("arguments[0].scrollIntoView(" + con + ")", element);
+			JavascriptExecutor localJs = (JavascriptExecutor) getDriver();
+			localJs.executeScript("arguments[0].scrollIntoView(" + con + ")", element);
 		}
 		// 49. Window Handle
 
 		public String ParentWindow() {
-			String windowHandle = driver.getWindowHandle();
-			return windowHandle;
+			return getDriver().getWindowHandle();
 		}
 
 		public Set<String> allWindows() {
-
-			Set<String> windowHandles = driver.getWindowHandles();
-			return windowHandles;
+			return getDriver().getWindowHandles();
 		}
 
 		public boolean windowHandle() {
@@ -559,7 +640,7 @@ public class BaseClass {
 			Set<String> windowHandles = allWindows();
 			for (String string : windowHandles) {
 				if (!windowHandle.equals(string)) {
-					driver.switchTo().window(string);
+					getDriver().switchTo().window(string);
 					return true;
 				}
 			}
@@ -597,7 +678,7 @@ public class BaseClass {
 		}
 
 		public WebDriverWait explicitWaitDriver(long timeoutSec) {
-			return new WebDriverWait(driver, Duration.ofSeconds(timeoutSec));
+			return new WebDriverWait(getDriver(), Duration.ofSeconds(timeoutSec));
 		}
 
 		public FluentWait<WebDriver> fluentWaitFor() {
@@ -605,7 +686,7 @@ public class BaseClass {
 		}
 
 		public FluentWait<WebDriver> fluentWaitFor(long timeoutSec, long pollingMs) {
-			return new FluentWait<>(driver)
+			return new FluentWait<>(getDriver())
 					.withTimeout(Duration.ofSeconds(timeoutSec))
 					.pollingEvery(Duration.ofMillis(pollingMs))
 					.ignoring(NoSuchElementException.class)
@@ -627,8 +708,8 @@ public class BaseClass {
 		}
 
 		public void scrollElementToCenter(WebElement element) {
-			js = (JavascriptExecutor) driver;
-			js.executeScript(
+			JavascriptExecutor localJs = (JavascriptExecutor) getDriver();
+			localJs.executeScript(
 					"arguments[0].scrollIntoView({behavior: 'instant', block: 'center', inline: 'nearest'});",
 					element);
 		}
@@ -745,7 +826,7 @@ public class BaseClass {
 					return null;
 				});
 			} catch (TimeoutException e) {
-				return driver.findElements(optionsLocator);
+				return getDriver().findElements(optionsLocator);
 			}
 		}
 

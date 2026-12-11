@@ -71,8 +71,8 @@ public class OfficeStaffPage extends BaseClass {
 					+ " or contains(translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'updated successfully')"
 					+ " or contains(translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'staff created'))]");
 
-	private static String latestToast = "";
-	private static String discoveredStaffBaseRoute = "";
+	private static final ThreadLocal<String> LATEST_TOAST = ThreadLocal.withInitial(() -> "");
+	private static volatile String discoveredStaffBaseRoute = "";
 
 	private WebDriver pageDriver;
 	private String lastToast = "";
@@ -698,19 +698,19 @@ public class OfficeStaffPage extends BaseClass {
 
 	public void clickSave() {
 		lastToast = "";
-		latestToast = "";
+		LATEST_TOAST.set("");
 		safeClickLocator(SAVE_BTN);
 		// If Ant Design inline validation errors appear immediately, form submission was blocked client-side
 		if (getErrorCount() == 0) {
 			lastToast = waitForToastMessage(8);
-			latestToast = lastToast;
+			LATEST_TOAST.set(lastToast);
 		}
 		waitForAntSpinnersToDisappear();
 	}
 
 	public void clickCancel() {
 		lastToast = "";
-		latestToast = "";
+		LATEST_TOAST.set("");
 		safeClickLocator(CANCEL_BTN);
 		waitForPageReady();
 	}
@@ -782,7 +782,7 @@ public class OfficeStaffPage extends BaseClass {
 
 	public void clickModifyOnFirstRow() {
 		lastToast = "";
-		latestToast = "";
+		LATEST_TOAST.set("");
 		safeClickLocator(FIRST_MODIFY_BTN);
 		waitForPageReady();
 		// Wait until Modify Office Staff API finishes populating the form inputs (past the loading spinner)
@@ -796,10 +796,10 @@ public class OfficeStaffPage extends BaseClass {
 
 	public void confirmStatusChangeYes() {
 		lastToast = "";
-		latestToast = "";
+		LATEST_TOAST.set("");
 		safeClickLocator(MODAL_CONFIRM_YES_BTN);
 		lastToast = waitForToastMessage(8);
-		latestToast = lastToast;
+		LATEST_TOAST.set(lastToast);
 		waitForAntSpinnersToDisappear();
 	}
 
@@ -852,11 +852,11 @@ public class OfficeStaffPage extends BaseClass {
 	}
 
 	public String getLastToast() {
-		return lastToast.isEmpty() ? latestToast : lastToast;
+		return lastToast.isEmpty() ? LATEST_TOAST.get() : lastToast;
 	}
 
 	public static String getLatestToast() {
-		return latestToast;
+		return LATEST_TOAST.get();
 	}
 
 	public boolean isSuccessMessageDisplayed() {
@@ -1431,7 +1431,7 @@ public class OfficeStaffPage extends BaseClass {
 
 	public void clickClear() {
 		lastToast = "";
-		latestToast = "";
+		LATEST_TOAST.set("");
 		safeClickLocator(CLEAR_BTN);
 		waitForAntSpinnersToDisappear();
 	}

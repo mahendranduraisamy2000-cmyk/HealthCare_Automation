@@ -141,7 +141,6 @@ Feature: Physician Working Hours management, validation rules, and schedule avai
       | Action              |
     And pagination controls should navigate across pages when multiple pages exist
 
-  # ============================================================================
   # CRITICAL DEFECT REGRESSION SCENARIOS (BUGS 1 - 9)
   # ============================================================================
 
@@ -208,7 +207,7 @@ Feature: Physician Working Hours management, validation rules, and schedule avai
     Then appointment slots should be displayed as available on dates within the configured date range
     And appointment slots should not be available on dates outside the configured date range
 
-  # ============================================================================
+ 
   # END-TO-END FLOW: CREATE PHYSICIAN -> PHYSICIAN WORKING HOURS -> SCHEDULE APPOINTMENT
   # ============================================================================
 

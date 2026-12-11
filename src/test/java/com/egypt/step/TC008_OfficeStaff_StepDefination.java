@@ -3,6 +3,7 @@ package com.egypt.step;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.testng.Assert;
 
@@ -17,9 +18,9 @@ import io.cucumber.java.en.*;
  */
 public class TC008_OfficeStaff_StepDefination extends BaseClass {
 
-	public static final Map<String, String> SAVED_STAFF = new LinkedHashMap<>();
-	public static final Map<String, String> CURRENT_STAFF = new LinkedHashMap<>();
-	public static String newlyCreatedLocationName = "";
+	public static final Map<String, String> SAVED_STAFF = new ConcurrentHashMap<>();
+	public static final Map<String, String> CURRENT_STAFF = new ConcurrentHashMap<>();
+	public static volatile String newlyCreatedLocationName = "";
 
 	OfficeStaffPage staffPage;
 	Map<String, String> originalStaff = new LinkedHashMap<>();

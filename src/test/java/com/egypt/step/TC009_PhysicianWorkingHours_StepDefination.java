@@ -7,9 +7,11 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.testng.Assert;
 
+import com.egypt.page.BumpOutPage;
 import com.egypt.page.PhysicianWorkingHoursPage;
 import com.egypt.page.ScheduleAppointmentPage;
 import com.egypt.utills.BaseClass;
@@ -24,7 +26,7 @@ import io.cucumber.java.en.*;
  */
 public class TC009_PhysicianWorkingHours_StepDefination extends BaseClass {
 
-	private static final Map<String, String> LAST_CREATED_RECORD = new LinkedHashMap<>();
+	private static final Map<String, String> LAST_CREATED_RECORD = new ConcurrentHashMap<>();
 
 	private PhysicianWorkingHoursPage pwhPage;
 	private ScheduleAppointmentPage apptPage;
@@ -82,7 +84,7 @@ public class TC009_PhysicianWorkingHours_StepDefination extends BaseClass {
 
 	@Given("the user is logged into the HRMS application and navigates to {string}")
 	public void the_user_is_logged_into_the_hrms_application_and_navigates_to(String section) {
-		if (driver == null) {
+		if (getDriver() == null) {
 			browserLaunch();
 			maximizeWindow();
 		}
@@ -100,7 +102,12 @@ public class TC009_PhysicianWorkingHours_StepDefination extends BaseClass {
 
 	@When("the user clicks {string}")
 	public void the_user_clicks(String menuText) {
-		page().clickPhysicianWorkingHrsMenu();
+		if (getApplnUrl().toLowerCase().contains("/system/bump/")
+				|| "Back to Search".equalsIgnoreCase(menuText)) {
+			new BumpOutPage(driver).clickBackToSearch();
+		} else {
+			page().clickPhysicianWorkingHrsMenu();
+		}
 	}
 
 	@Then("the Physician Working Hours page should open without errors")
@@ -298,6 +305,19 @@ public class TC009_PhysicianWorkingHours_StepDefination extends BaseClass {
 
 	@When("clicks {string}")
 	public void clicks(String buttonText) {
+		if (getApplnUrl().toLowerCase().contains("/system/bump/")) {
+			BumpOutPage bumpPage = new BumpOutPage(driver);
+			if ("Submit".equalsIgnoreCase(buttonText) || "Save".equalsIgnoreCase(buttonText)) {
+				bumpPage.clickSubmit();
+			} else if ("Reset".equalsIgnoreCase(buttonText)) {
+				bumpPage.clickReset();
+			} else if ("Back to Search".equalsIgnoreCase(buttonText)) {
+				bumpPage.clickBackToSearch();
+			} else {
+				throw new IllegalArgumentException("Unsupported Bump Out button text: " + buttonText);
+			}
+			return;
+		}
 		if ("Save".equalsIgnoreCase(buttonText) || "Submit".equalsIgnoreCase(buttonText)) {
 			page().clickSave();
 		} else if ("Reset".equalsIgnoreCase(buttonText)) {

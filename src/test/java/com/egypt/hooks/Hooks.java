@@ -45,9 +45,10 @@ public class Hooks extends BaseClass {
 	// Screenshot only when a step fails - attached to the failed step in the report
 	@AfterStep
 	public void screenshotOnFailure(Scenario scenario) {
-		if (scenario.isFailed() && driver != null) {
+		WebDriver currentDriver = getDriver();
+		if (scenario.isFailed() && currentDriver != null) {
 			try {
-				byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
+				byte[] screenshot = ((TakesScreenshot) currentDriver).getScreenshotAs(OutputType.BYTES);
 				scenario.attach(screenshot, "image/png", "Failure Screenshot");
 			} catch (Exception e) {
 				System.out.println("Unable to capture screenshot: " + e.getMessage());
@@ -57,14 +58,6 @@ public class Hooks extends BaseClass {
 
 	@After
 	public void closeBrowser() {
-		if (driver != null) {
-			WebDriver currentDriver = driver;
-			driver = null;
-			try {
-				currentDriver.quit();
-			} catch (Exception e) {
-				System.out.println("Browser already closed: " + e.getMessage());
-			}
-		}
+		quitDriver();
 	}
 }
