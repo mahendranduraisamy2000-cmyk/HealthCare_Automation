@@ -300,3 +300,4 @@ Feature: Provider Appointment Times Management (Create, Copy, Search, Modify, Re
     Given the user is on the Create Provider Appointment Times page
     When the user fills valid Provider Appt Times details with a 5-digit Max per Shift value "12345" and clicks Submit
     Then the 5-digit Max per Shift patient count should not be accepted
+
