@@ -13,12 +13,14 @@ import java.util.zip.Inflater;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import com.egypt.utills.BaseClass;
+import com.egypt.utills.UiSync;
 
 /**
  * Page Object Model for EHR Fee Invoice Billing
@@ -28,7 +30,7 @@ import com.egypt.utills.BaseClass;
  */
 public class EhrFeeInvoiceBillingPage extends BaseClass {
 
-    private static final Duration WAIT_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration WAIT_TIMEOUT = UiSync.timeout();
 
     // Header & Context
     private static final By INVOICE_TITLE = By.cssSelector("h3.claims-inv-title");
@@ -85,6 +87,8 @@ public class EhrFeeInvoiceBillingPage extends BaseClass {
         wait.until(ExpectedConditions.urlContains("/claims/invoice-billing"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(INVOICE_TITLE));
         wait.until(ExpectedConditions.visibilityOfElementLocated(SERVICE_ROW_1));
+        waitForPageReady();
+        UiSync.waitForBusyIndicatorsToClear(driver);
     }
 
     public boolean isDisplayed() {
@@ -204,12 +208,27 @@ public class EhrFeeInvoiceBillingPage extends BaseClass {
         }
         input.sendKeys(Keys.TAB);
 
-        WebElement applyBtn = wait.until(ExpectedConditions.presenceOfElementLocated(APPLY_DISCOUNT_BTN));
+        WebElement applyBtn = wait.until(ExpectedConditions.elementToBeClickable(APPLY_DISCOUNT_BTN));
+        String finalBefore = driver.findElement(FINAL_AMOUNT_VALUE).getText().trim();
+        String discountBefore = driver.findElement(TOTAL_DISCOUNT_VALUE).getText().trim();
         scrollAndJsClick(applyBtn);
+        UiSync.waitForBusyIndicatorsToClear(driver);
+        waitForCalculationToSettle(finalBefore, discountBefore);
+        UiSync.pace();
+    }
 
-        // Wait until input value or DOM settles cleanly after click
-        wait.until(d -> d.findElement(FINAL_AMOUNT_VALUE).isDisplayed()
-                && d.findElement(TOTAL_DISCOUNT_VALUE).isDisplayed());
+    /**
+     * Waits for the recalculated totals. Invalid or unchanged discounts legitimately leave the totals
+     * as they were, so a short bounded wait is used and "no change" is accepted once it expires.
+     */
+    private void waitForCalculationToSettle(String finalBefore, String discountBefore) {
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(3)).until(d ->
+                    !d.findElement(FINAL_AMOUNT_VALUE).getText().trim().equals(finalBefore)
+                    || !d.findElement(TOTAL_DISCOUNT_VALUE).getText().trim().equals(discountBefore));
+        } catch (TimeoutException unchanged) {
+            // Totals did not change (same, invalid or blank discount) - this is a valid outcome.
+        }
     }
 
     public void applyPercentageDiscount(String percentValue) {
@@ -243,7 +262,10 @@ public class EhrFeeInvoiceBillingPage extends BaseClass {
             return toasts.size() > beforeCount
                     || toasts.stream().anyMatch(t -> t.getText().toLowerCase().contains("saved"));
         });
-        return getLatestToastMessage();
+        UiSync.waitForBusyIndicatorsToClear(driver);
+        String toast = getLatestToastMessage();
+        UiSync.pace();
+        return toast;
     }
 
     public void clickSaveRaw() {
@@ -254,6 +276,7 @@ public class EhrFeeInvoiceBillingPage extends BaseClass {
     public void clickCancel() {
         WebElement cancelBtn = wait.until(ExpectedConditions.presenceOfElementLocated(CANCEL_BTN));
         scrollAndJsClick(cancelBtn);
+        UiSync.pace();
     }
 
     /**
@@ -286,6 +309,14 @@ public class EhrFeeInvoiceBillingPage extends BaseClass {
         String base64Pdf = wait.until(d -> (String) ((JavascriptExecutor) d).executeScript("return window.__lastPdfB64;"));
         String contentType = (String) js.executeScript("return window.__lastPdfType || '';");
 
+        // The preview tab can open slightly after the PDF data is ready; wait briefly for it
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(5))
+                    .until(d -> d.getWindowHandles().size() > handlesBefore.size());
+        } catch (TimeoutException noNewTab) {
+            // Some browsers render the blob inline without a new tab.
+        }
+
         // Close any new PDF preview tab so subsequent steps stay cleanly on the main window
         Set<String> handlesAfter = driver.getWindowHandles();
         boolean openedNewTab = handlesAfter.size() > handlesBefore.size();
@@ -300,6 +331,7 @@ public class EhrFeeInvoiceBillingPage extends BaseClass {
         byte[] pdfBytes = Base64.getDecoder().decode(base64Pdf);
         String header = new String(pdfBytes, 0, Math.min(8, pdfBytes.length), StandardCharsets.ISO_8859_1);
         String extractedText = extractPdfText(pdfBytes);
+        UiSync.pace();
 
         return new PdfCaptureResult(pdfBytes.length, contentType, header.startsWith("%PDF-"), openedNewTab, extractedText);
     }

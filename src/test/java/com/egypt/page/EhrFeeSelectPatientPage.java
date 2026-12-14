@@ -13,6 +13,7 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import com.egypt.utills.BaseClass;
+import com.egypt.utills.UiSync;
 
 /**
  * Page Object Model for Billing Details -> EHR Fee -> Select Patient
@@ -21,7 +22,7 @@ import com.egypt.utills.BaseClass;
  */
 public class EhrFeeSelectPatientPage extends BaseClass {
 
-    private static final Duration WAIT_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration WAIT_TIMEOUT = UiSync.timeout();
 
     // Sidebar Navigation
     private static final By BILLING_DETAILS_MENU =
@@ -94,16 +95,20 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         WebElement billing = wait.until(ExpectedConditions.elementToBeClickable(BILLING_DETAILS_MENU));
         scrollIntoView(billing);
         billing.click();
+        UiSync.pace();
         WebElement ehrFeeLink = wait.until(ExpectedConditions.elementToBeClickable(EHR_FEE_SUBMENU));
         scrollIntoView(ehrFeeLink);
         ehrFeeLink.click();
         waitForPageLoad();
+        UiSync.pace();
     }
 
     public void waitForPageLoad() {
         wait.until(ExpectedConditions.urlContains("/patient/search"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(PAGE_HEADING));
         wait.until(ExpectedConditions.visibilityOfElementLocated(PATIENT_ID_INPUT));
+        waitForPageReady();
+        UiSync.waitForBusyIndicatorsToClear(driver);
     }
 
     public boolean isSelectPatientPageDisplayed() {
@@ -147,12 +152,15 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         input.sendKeys(dob.replace('-', '/'));
         input.sendKeys(Keys.ENTER);
         input.sendKeys(Keys.TAB);
+        UiSync.pace();
     }
 
     public void selectRegularSearch() {
         WebElement radio = wait.until(ExpectedConditions.presenceOfElementLocated(REGULAR_SEARCH_RADIO));
         if (!radio.isSelected()) {
             scrollAndJsClick(radio);
+            wait.until(d -> d.findElement(REGULAR_SEARCH_RADIO).isSelected());
+            UiSync.pace();
         }
     }
 
@@ -160,6 +168,8 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         WebElement radio = wait.until(ExpectedConditions.presenceOfElementLocated(STATEMENT_RADIO));
         if (!radio.isSelected()) {
             scrollAndJsClick(radio);
+            wait.until(d -> d.findElement(STATEMENT_RADIO).isSelected());
+            UiSync.pace();
         }
     }
 
@@ -229,6 +239,7 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         scrollIntoView(opts.get(0));
         opts.get(0).click();
         wait.until(d -> d.findElements(VISIBLE_DROPDOWN_OPTIONS).isEmpty());
+        UiSync.pace();
         return chosen;
     }
 
@@ -238,6 +249,7 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         wait.until(d -> d.findElement(PATIENT_ID_INPUT).getAttribute("value").isEmpty()
                 && d.findElement(FIRST_NAME_INPUT).getAttribute("value").isEmpty()
                 && d.findElement(LAST_NAME_INPUT).getAttribute("value").isEmpty());
+        UiSync.pace();
     }
 
     public void clickCancel() {
@@ -245,12 +257,14 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(CANCEL_BTN));
         scrollAndJsClick(btn);
         wait.until(ExpectedConditions.not(ExpectedConditions.urlToBe(beforeUrl)));
+        UiSync.pace();
     }
 
     public void clickNewPatient() {
         WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(NEW_PATIENT_BTN));
         scrollAndJsClick(btn);
         wait.until(ExpectedConditions.urlContains("/patient/demographics"));
+        UiSync.pace();
     }
 
     public void clickSearch() {
@@ -277,6 +291,7 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(SEARCH_BTN));
         scrollAndJsClick(btn);
         waitForSearchToSettle(completedBefore);
+        UiSync.pace();
     }
 
     private void waitForSearchToSettle(long completedBefore) {
@@ -326,6 +341,7 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         WebElement btn = wait.until(ExpectedConditions.presenceOfElementLocated(rowSelectBtn));
         scrollAndJsClick(btn);
         wait.until(ExpectedConditions.urlContains("/superbill/ehr-fee-claim"));
+        UiSync.pace();
     }
 
     private void selectAntOption(By selectLocator, String optionText) {
@@ -339,6 +355,7 @@ public class EhrFeeSelectPatientPage extends BaseClass {
                 scrollIntoView(opt);
                 opt.click();
                 wait.until(d -> d.findElements(VISIBLE_DROPDOWN_OPTIONS).isEmpty());
+                UiSync.pace();
                 return;
             }
         }
@@ -353,6 +370,7 @@ public class EhrFeeSelectPatientPage extends BaseClass {
         if (text != null && !text.isEmpty()) {
             input.sendKeys(text);
         }
+        UiSync.pace();
     }
 
     private void scrollIntoView(WebElement element) {

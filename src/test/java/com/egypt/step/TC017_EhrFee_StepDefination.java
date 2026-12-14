@@ -20,6 +20,7 @@ import com.egypt.page.EhrFeeSelectPatientPage;
 import com.egypt.page.LoginPage;
 import com.egypt.utills.BaseClass;
 import com.egypt.utills.ConfigReader;
+import com.egypt.utills.UiSync;
 
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.Given;
@@ -35,7 +36,7 @@ import net.datafaker.Faker;
  */
 public class TC017_EhrFee_StepDefination extends BaseClass {
 
-    private static final Duration WAIT_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration WAIT_TIMEOUT = UiSync.timeout();
     private static final Faker FAKER = new Faker(Locale.ENGLISH);
 
     /**
@@ -117,16 +118,21 @@ public class TC017_EhrFee_StepDefination extends BaseClass {
     private void launchAndLoginAsStaff() {
         browserLaunch();
         maximizeWindow();
-        implicitlyWait(ConfigReader.getInt("wait.implicit"));
         enterApplnUrl(ConfigReader.get("app.url"));
 
         WebDriverWait wait = new WebDriverWait(driver, WAIT_TIMEOUT);
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("loginNm")))
                 .sendKeys(ConfigReader.get("staff.username"));
-        driver.findElement(By.id("password")).sendKeys(ConfigReader.get("staff.password"));
-        driver.findElement(By.cssSelector("button[type='submit']")).click();
-        wait.until(ExpectedConditions.visibilityOfElementLocated(
-                By.xpath("//span[contains(@class,'sidebar-label') and normalize-space()='Billing Details']")));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("password")))
+                .sendKeys(ConfigReader.get("staff.password"));
+        UiSync.pace();
+        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("button[type='submit']"))).click();
+        // Login landing can be slower than normal page actions; reuse the existing wait.login setting
+        new WebDriverWait(driver, Duration.ofSeconds(ConfigReader.getInt("wait.login"))).until(
+                ExpectedConditions.visibilityOfElementLocated(
+                        By.xpath("//span[contains(@class,'sidebar-label') and normalize-space()='Billing Details']")));
+        UiSync.waitForBusyIndicatorsToClear(driver);
+        UiSync.pace();
     }
 
     private String createFreshInvoiceForPatient(String patientId) {
@@ -194,9 +200,9 @@ public class TC017_EhrFee_StepDefination extends BaseClass {
     public void user_navigates_directly_to_ehr_fee_url_without_authentication() {
         browserLaunch();
         maximizeWindow();
-        implicitlyWait(ConfigReader.getInt("wait.implicit"));
         String baseUrl = ConfigReader.get("app.url").replaceAll("/+$", "");
         enterApplnUrl(baseUrl + "/patient/search?source=ehrclaim");
+        UiSync.pace();
     }
 
     @Then("User should be redirected to the login page from EHR Fee")
