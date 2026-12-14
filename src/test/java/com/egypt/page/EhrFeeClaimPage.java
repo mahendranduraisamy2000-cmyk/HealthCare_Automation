@@ -10,6 +10,7 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import com.egypt.utills.BaseClass;
+import com.egypt.utills.UiSync;
 
 /**
  * Page Object Model for the EHR Fee creation screen
@@ -17,7 +18,7 @@ import com.egypt.utills.BaseClass;
  */
 public class EhrFeeClaimPage extends BaseClass {
 
-    private static final Duration WAIT_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration WAIT_TIMEOUT = UiSync.timeout();
 
     private static final By PAGE_HEADING = By.xpath("//h2[normalize-space()='EHR Fee']");
     private static final By PATIENT_NAME_INPUT = By.id("patientName");
@@ -46,6 +47,8 @@ public class EhrFeeClaimPage extends BaseClass {
         wait.until(ExpectedConditions.urlContains("/superbill/ehr-fee-claim"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(PAGE_HEADING));
         wait.until(ExpectedConditions.visibilityOfElementLocated(PATIENT_ID_INPUT));
+        waitForPageReady();
+        UiSync.waitForBusyIndicatorsToClear(driver);
     }
 
     public boolean isDisplayed() {
@@ -73,6 +76,8 @@ public class EhrFeeClaimPage extends BaseClass {
         WebElement radio = wait.until(ExpectedConditions.presenceOfElementLocated(EHR_VISIT_FEE_RADIO));
         if (!radio.isSelected()) {
             js.executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", radio);
+            wait.until(d -> d.findElement(EHR_VISIT_FEE_RADIO).isSelected());
+            UiSync.pace();
         }
     }
 
@@ -80,6 +85,8 @@ public class EhrFeeClaimPage extends BaseClass {
         WebElement radio = wait.until(ExpectedConditions.presenceOfElementLocated(EHR_ANNUAL_FEE_RADIO));
         if (!radio.isSelected()) {
             js.executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", radio);
+            wait.until(d -> d.findElement(EHR_ANNUAL_FEE_RADIO).isSelected());
+            UiSync.pace();
         }
     }
 
@@ -87,6 +94,7 @@ public class EhrFeeClaimPage extends BaseClass {
         WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(SEARCH_PATIENT_BTN));
         js.executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", btn);
         wait.until(ExpectedConditions.urlContains("/patient/search"));
+        UiSync.pace();
     }
 
     public void clickCreateAndOpenInvoiceBilling() {
@@ -94,5 +102,7 @@ public class EhrFeeClaimPage extends BaseClass {
         WebElement btn = wait.until(ExpectedConditions.elementToBeClickable(CREATE_BTN));
         js.executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", btn);
         wait.until(ExpectedConditions.urlContains("/claims/invoice-billing"));
+        UiSync.waitForBusyIndicatorsToClear(driver);
+        UiSync.pace();
     }
 }
