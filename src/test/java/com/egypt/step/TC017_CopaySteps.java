@@ -1,5 +1,7 @@
 package com.egypt.step;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -385,6 +387,180 @@ public class TC017_CopaySteps extends BaseClass {
         }
     }
 
+    // ==================== Create Copay: Payment Mode Switching & Field Cleanup (@CP028) ====================
+
+    @Then("Switching Create Copay payment modes between Cash, Credit Card, and Check should toggle fields cleanly and leave no stale values after reset or reopen")
+    public void switching_create_copay_payment_modes_should_toggle_cleanly_and_clear_stale_values() {
+        Assert.assertTrue(page().isCreateCopayPageLoaded(),
+                "Expected Create Copay page to be loaded before payment mode switching check.");
+
+        List<String> cashLabels = page().getVisibleFormItemLabels();
+        boolean checkVisibleUnderCashInitial = page().areCheckPaymentFieldsVisible();
+
+        // 1. Switch to Credit Card and capture visible labels
+        page().selectModeOfPayment("Credit Card");
+        Assert.assertEquals(page().getSelectedModeOfPaymentValue(), "Credit Card",
+                "Expected Credit Card mode to be selected.");
+        List<String> cardLabels = page().getVisibleFormItemLabels();
+        boolean checkVisibleUnderCard = page().areCheckPaymentFieldsVisible();
+
+        String draftFileRef = generateUniqueCopayFileRef("REF-MOD");
+        String draftCheckNo = "CHK" + FAKER.number().digits(6);
+        String draftBank = generateBankName();
+        page().enterFileRefNo(draftFileRef);
+
+        // 2. Switch to Check -> verify Check No / Check Date / Bank Issued appear and fill them
+        page().selectModeOfPayment("Check");
+        Assert.assertEquals(page().getSelectedModeOfPaymentValue(), "Check",
+                "Expected Check mode to be selected.");
+        boolean checkFieldsAppeared = page().waitForCheckPaymentFieldsVisible();
+        List<String> checkLabels = page().getVisibleFormItemLabels();
+        Assert.assertTrue(checkFieldsAppeared,
+                "Expected Check No, Check Date, and Bank Issued fields to appear when Mode Of Payment = Check.");
+        page().enterCheckPaymentDetails(draftCheckNo, null, draftBank);
+        String filledCheckNo = page().getCheckNoValue();
+        String filledBank = page().getBankIssuedValue();
+
+        // 3. Switch back to Cash -> verify Check fields hide cleanly
+        page().selectModeOfPayment("Cash");
+        Assert.assertEquals(page().getSelectedModeOfPaymentValue(), "Cash",
+                "Expected Cash mode to be selected after switching from Check.");
+        boolean checkFieldsHiddenUnderCash = page().waitForCheckPaymentFieldsHidden();
+
+        // 4. Switch briefly back to Check to observe whether mode toggle itself cleared Check fields
+        page().selectModeOfPayment("Check");
+        page().waitForCheckPaymentFieldsVisible();
+        String checkNoAfterModeRoundtrip = page().getCheckNoValue();
+        String bankAfterModeRoundtrip = page().getBankIssuedValue();
+
+        // 5. Switch to Cash, then trigger Reset (if present) or Cancel + reopen patient 1000350462
+        page().selectModeOfPayment("Cash");
+        page().waitForCheckPaymentFieldsHidden();
+
+        boolean resetBtnPresent = page().isResetButtonPresentOnCreateCopay();
+        if (resetBtnPresent) {
+            page().clickResetOnCreateCopay();
+        } else {
+            page().clickCancelAndWaitForSelectPatient();
+            page().searchPatientById("1000350462");
+            page().selectPatientById("1000350462");
+        }
+
+        String fileRefAfterResetOrReopen = page().getFileRefNoValue();
+        boolean checkFieldsVisibleAfterReopen = page().areCheckPaymentFieldsVisible();
+        page().selectModeOfPayment("Check");
+        page().waitForCheckPaymentFieldsVisible();
+        String checkNoAfterResetOrReopen = page().getCheckNoValue();
+        String bankAfterResetOrReopen = page().getBankIssuedValue();
+        boolean overflow = page().hasHorizontalOverflow();
+
+        List<String> cardAdded = new ArrayList<>(cardLabels);
+        cardAdded.removeAll(cashLabels);
+        List<String> checkAdded = new ArrayList<>(checkLabels);
+        checkAdded.removeAll(cashLabels);
+
+        Allure.addAttachment("Payment Mode Switching & Cleanup Diagnostics",
+                "CheckVisibleUnderCashInitial=" + checkVisibleUnderCashInitial
+                        + "\nCardAddedLabels=" + cardAdded
+                        + "\nCheckVisibleUnderCard=" + checkVisibleUnderCard
+                        + "\nCheckAddedLabels=" + checkAdded
+                        + "\nFilledCheckNo='" + filledCheckNo + "', FilledBank='" + filledBank + "'"
+                        + "\nCheckFieldsHiddenUnderCash=" + checkFieldsHiddenUnderCash
+                        + "\nAfterModeRoundtrip(Check->Cash->Check): CheckNo='" + checkNoAfterModeRoundtrip
+                        + "', Bank='" + bankAfterModeRoundtrip + "'"
+                        + "\nResetButtonPresent=" + resetBtnPresent
+                        + "\nAfterResetOrReopen: FileRef='" + fileRefAfterResetOrReopen
+                        + "', CheckVisible=" + checkFieldsVisibleAfterReopen
+                        + ", CheckNoWhenReopened='" + checkNoAfterResetOrReopen
+                        + "', BankWhenReopened='" + bankAfterResetOrReopen + "'"
+                        + "\nHorizontalOverflow=" + overflow);
+
+        Assert.assertFalse(checkVisibleUnderCashInitial,
+                "Check payment fields should not be visible initially under Cash mode.");
+        Assert.assertFalse(checkVisibleUnderCard,
+                "Check payment fields should not be visible under Credit Card mode.");
+        Assert.assertTrue(checkFieldsHiddenUnderCash,
+                "DEFECT: Check payment fields remained visible after switching back to Cash mode.");
+        Assert.assertFalse(overflow,
+                "Horizontal layout overflow detected while switching payment modes on Create Copay.");
+        Assert.assertNotEquals(fileRefAfterResetOrReopen, draftFileRef,
+                "DEFECT: Stale File Ref No '" + draftFileRef + "' persisted after Reset/Reopen.");
+        Assert.assertNotEquals(checkNoAfterResetOrReopen, draftCheckNo,
+                "DEFECT: Stale Check No '" + draftCheckNo + "' persisted after Reset/Reopen.");
+        Assert.assertNotEquals(bankAfterResetOrReopen, draftBank,
+                "DEFECT: Stale Bank Issued '" + draftBank + "' persisted after Reset/Reopen.");
+    }
+
+    // ==================== Create Copay: Cancel / Reset State Isolation (@CP029) ====================
+
+    @Then("Populating Create Copay draft fields, cancelling or resetting, and reopening patient {string} should show a clean form without stale values")
+    public void populating_draft_fields_cancelling_or_resetting_and_reopening_should_show_clean_form(String patientId) {
+        String draftAmount = "88.50";
+        String draftFileRef = generateUniqueCopayFileRef("REF-ISO");
+        String draftRemarks = generateCopayRemarks("Cancel reset isolation draft");
+
+        page().enterAmountPaid(draftAmount);
+        page().enterFileRefNo(draftFileRef);
+        page().enterRemarks(draftRemarks);
+
+        Assert.assertEquals(page().getAmountPaidValue(), draftAmount, "Draft #pamt did not populate.");
+        Assert.assertEquals(page().getFileRefNoValue(), draftFileRef, "Draft #filereff did not populate.");
+        Assert.assertEquals(page().getRemarksValue(), draftRemarks, "Draft #rem did not populate.");
+
+        boolean resetBtnPresent = page().isResetButtonPresentOnCreateCopay();
+        String afterResetAmount = "N/A";
+        String afterResetFileRef = "N/A";
+        String afterResetRemarks = "N/A";
+
+        if (resetBtnPresent) {
+            page().clickResetOnCreateCopay();
+            afterResetAmount = page().getAmountPaidValue();
+            afterResetFileRef = page().getFileRefNoValue();
+            afterResetRemarks = page().getRemarksValue();
+
+            // Re-populate before Cancel isolation test
+            page().enterAmountPaid(draftAmount);
+            page().enterFileRefNo(draftFileRef);
+            page().enterRemarks(draftRemarks);
+        }
+
+        page().clickCancelAndWaitForSelectPatient();
+        Assert.assertTrue(page().isSelectPatientPageLoaded(),
+                "Expected Cancel on Create Copay to return cleanly to Copay Select Patient.");
+        Assert.assertFalse(page().isSuccessNoticeDisplayed(),
+                "Unexpected success notice after cancelling Create Copay draft.");
+
+        // Reopen Create Copay for the same patient
+        page().searchPatientById(patientId);
+        Assert.assertTrue(page().isPatientPresentInResults(patientId),
+                "Patient ID '" + patientId + "' not found when reopening Create Copay after Cancel.");
+        page().selectPatientById(patientId);
+        Assert.assertTrue(page().isCreateCopayPageLoaded(),
+                "Create Copay did not reopen cleanly for patient '" + patientId + "'.");
+
+        String reopenedAmount = page().getAmountPaidValue();
+        String reopenedFileRef = page().getFileRefNoValue();
+        String reopenedRemarks = page().getRemarksValue();
+
+        Allure.addAttachment("Cancel / Reset State Isolation Diagnostics",
+                "PatientId=" + patientId
+                        + "\nDraftEntered: Amount=" + draftAmount + ", FileRef=" + draftFileRef + ", Remarks=" + draftRemarks
+                        + "\nResetButtonPresent=" + resetBtnPresent
+                        + "\nAfterReset: Amount='" + afterResetAmount + "', FileRef='" + afterResetFileRef + "', Remarks='" + afterResetRemarks + "'"
+                        + "\nAfterCancelAndReopen: Amount='" + reopenedAmount + "', FileRef='" + reopenedFileRef + "', Remarks='" + reopenedRemarks + "'");
+
+        if (resetBtnPresent) {
+            Assert.assertNotEquals(afterResetFileRef, draftFileRef, "Reset did not clear #filereff.");
+            Assert.assertNotEquals(afterResetRemarks, draftRemarks, "Reset did not clear #rem.");
+        }
+        Assert.assertNotEquals(reopenedAmount, draftAmount,
+                "DEFECT: Reopening Create Copay after Cancel retained stale #pamt '" + draftAmount + "'.");
+        Assert.assertEquals(reopenedFileRef, "",
+                "DEFECT: Reopening Create Copay after Cancel retained stale #filereff '" + reopenedFileRef + "'.");
+        Assert.assertEquals(reopenedRemarks, "",
+                "DEFECT: Reopening Create Copay after Cancel retained stale #rem '" + reopenedRemarks + "'.");
+    }
+
     // ==================== Create Copay: Invalid Amount Validation (@CP030) ====================
 
     @When("User submits Create Copay with invalid Amount Paid {string}")
@@ -534,6 +710,103 @@ public class TC017_CopaySteps extends BaseClass {
         Assert.assertFalse(serverError,
                 "DEFECT: SQL/XSS payload in File Ref/Remarks triggered a server/SQL error. Toast='"
                         + toast + "', Errors=" + inlineErrors);
+    }
+
+    // ==================== Create Copay: Above / Below Displayed Copay Amount (@CP033) ====================
+
+    @Then("Submitting Amount Paid above and below the displayed Copay Amount for patient {string} should handle UI feedback cleanly without crashes or hangs")
+    public void submitting_amount_paid_above_and_below_copay_amount_should_handle_cleanly(String patientId) {
+        String displayedCoamtRaw = page().getCopayAmountValue();
+        BigDecimal coamt = BigDecimal.ZERO;
+        try {
+            if (!displayedCoamtRaw.isEmpty()) {
+                coamt = new BigDecimal(displayedCoamtRaw.replaceAll("[^0-9.\\-]", ""));
+            }
+        } catch (NumberFormatException ignored) {
+            coamt = BigDecimal.ZERO;
+        }
+
+        // 1. Amount higher than displayed #coamt (coamt + 25.00)
+        String higherAmount = coamt.add(new BigDecimal("25.00")).setScale(2, RoundingMode.HALF_UP).toPlainString();
+        ensureCreateCopayDropdownContextSelected();
+        page().enterCopayDetails(
+                null,
+                null,
+                null,
+                higherAmount,
+                null,
+                null,
+                null,
+                "C",
+                "Cash",
+                generateUniqueCopayFileRef("REF-HI"),
+                generateCopayRemarks("Higher than coamt test"));
+        page().clickSubmit();
+        boolean higherOutcomeSuccess = page().waitForCreateCopayPostSubmitOutcome(higherAmount);
+        boolean higherServerErr = page().isServerErrorFeedbackDisplayed();
+        boolean higherAlert = page().isUnexpectedJsAlertPresent();
+        List<String> higherErrors = page().getVisibleFormValidationErrors();
+        String higherToast = page().getVisibleToastTextNow();
+        String higherUrl = getApplnUrl();
+
+        // 2. Reopen Create Copay for same patient and test lower positive amount (< coamt when coamt > 1, else 0.50)
+        if (!page().isCreateCopayPageLoaded()) {
+            page().navigateToPatientPayCopay();
+            page().searchPatientById(patientId);
+            page().selectPatientById(patientId);
+        }
+        String lowerOrSmallAmount;
+        String lowerCaseLabel;
+        if (coamt.compareTo(BigDecimal.ONE) > 0) {
+            lowerOrSmallAmount = coamt.subtract(BigDecimal.ONE).setScale(2, RoundingMode.HALF_UP).toPlainString();
+            lowerCaseLabel = "LowerPositive(<coamt)";
+        } else {
+            lowerOrSmallAmount = "0.50";
+            lowerCaseLabel = "FractionalPositive(coamt<=1)";
+        }
+
+        ensureCreateCopayDropdownContextSelected();
+        page().enterCopayDetails(
+                null,
+                null,
+                null,
+                lowerOrSmallAmount,
+                null,
+                null,
+                null,
+                "C",
+                "Cash",
+                generateUniqueCopayFileRef("REF-LO"),
+                generateCopayRemarks("Lower/small positive copay test"));
+        page().clickSubmit();
+        boolean lowerOutcomeSuccess = page().waitForCreateCopayPostSubmitOutcome(lowerOrSmallAmount);
+        boolean lowerServerErr = page().isServerErrorFeedbackDisplayed();
+        boolean lowerAlert = page().isUnexpectedJsAlertPresent();
+        List<String> lowerErrors = page().getVisibleFormValidationErrors();
+        String lowerToast = page().getVisibleToastTextNow();
+        String lowerUrl = getApplnUrl();
+
+        Allure.addAttachment("Amount Paid vs Displayed Copay Amount Diagnostics",
+                "Displayed#coamt='" + displayedCoamtRaw + "' (parsed=" + coamt + ")"
+                        + "\n[Higher=" + higherAmount + "] Success=" + higherOutcomeSuccess
+                        + ", ServerErr=" + higherServerErr + ", InlineErrors=" + higherErrors
+                        + ", Toast='" + higherToast + "', URL=" + higherUrl
+                        + "\n[" + lowerCaseLabel + "=" + lowerOrSmallAmount + "] Success=" + lowerOutcomeSuccess
+                        + ", ServerErr=" + lowerServerErr + ", InlineErrors=" + lowerErrors
+                        + ", Toast='" + lowerToast + "', URL=" + lowerUrl);
+
+        Assert.assertFalse(higherAlert || lowerAlert,
+                "Unexpected browser JS alert when submitting Amount Paid above/below displayed #coamt.");
+        Assert.assertFalse(higherServerErr,
+                "DEFECT: Server/error toast occurred when submitting Amount Paid (" + higherAmount
+                        + ") higher than #coamt (" + displayedCoamtRaw + "). Toast='" + higherToast + "'");
+        Assert.assertFalse(lowerServerErr,
+                "DEFECT: Server/error toast occurred when submitting " + lowerCaseLabel + " Amount Paid ("
+                        + lowerOrSmallAmount + "). Toast='" + lowerToast + "'");
+        Assert.assertTrue(higherOutcomeSuccess || !higherErrors.isEmpty() || !higherToast.isEmpty(),
+                "Expected clean UI resolution (save or validation message) when submitting Amount Paid > #coamt.");
+        Assert.assertTrue(lowerOutcomeSuccess || !lowerErrors.isEmpty() || !lowerToast.isEmpty(),
+                "Expected clean UI resolution (save or validation message) when submitting " + lowerCaseLabel + " Amount Paid.");
     }
 
     // ==================== Create Copay: Cancel Without Saving (@CP042) ====================
@@ -940,6 +1213,93 @@ public class TC017_CopaySteps extends BaseClass {
                         + ", Errors=" + inlineErrors + ", Toast='" + toast + "', URL=" + getApplnUrl());
         Assert.assertTrue(!inlineErrors.isEmpty() || !toast.isEmpty(),
                 "Expected a clear validation or error message blocking duplicate National ID '" + registeredNationalId + "'.");
+    }
+
+    // ==================== Patient Demographics Field Validation & Length Boundaries (@CP057) ====================
+
+    @Then("Copay Patient Demographics should clamp over-length inputs and reject invalid email and short mobile without layout breakage or server errors")
+    public void copay_patient_demographics_should_clamp_overlength_and_reject_invalid_email_and_short_mobile() {
+        Assert.assertTrue(page().isPatientDemographicsPageLoaded(),
+                "Expected Patient Demographics page to be loaded.");
+
+        // 1. Over-length inputs for #firstName (maxlength=16), #lastName (maxlength=16), #address1 (maxlength=35)
+        String overLongFirstName = "AlexandriaMaximilianFirst"; // 25 chars
+        String overLongLastName = "BartholomewRichardsonLast";  // 25 chars
+        String overLongAddress1 = "12345 Very Long Boulevard Apartment Building Floor 99"; // 53 chars
+
+        page().enterDemoFirstName(overLongFirstName);
+        page().enterDemoLastName(overLongLastName);
+        page().enterDemoAddress1(overLongAddress1);
+
+        String actualFirstName = page().getDemoFirstNameValue();
+        String actualLastName = page().getDemoLastNameValue();
+        String actualAddress1 = page().getDemoAddress1Value();
+
+        // 2. Fill remaining mandatory fields validly EXCEPT invalid email and short mobile
+        String validNid = generateEgyptianNationalId14();
+        String validCity = generateCity();
+        String validUsername = generateUsername("val");
+        String validPassword = "Pat@" + FAKER.number().digits(6);
+
+        page().enterDemoNationalId(validNid);
+        page().enterDemoDob("01/01/1999");
+        page().enterDemoCity(validCity);
+        page().enterDemoCellPhone("123"); // invalid / short mobile
+        page().enterDemoEmail("not-an-email"); // invalid email format
+        page().enterDemoUsername(validUsername);
+        page().enterDemoPassword(validPassword);
+        page().selectDemoLocationAndFirstAvailablePhysician();
+
+        if (!page().isDemoCoverageSelected("Self")) {
+            page().selectDemoCoverage("Self");
+        }
+
+        page().clickDemoSubmit();
+        boolean rejected = page().waitForPatientDemographicsRejection();
+        List<String> inlineErrors = page().getVisibleFormValidationErrors();
+        String toast = page().getVisibleToastTextNow();
+        boolean serverError = page().isServerErrorText(toast, inlineErrors);
+        boolean stillOnDemographics = page().isPatientDemographicsPageLoaded();
+        boolean overflow = page().hasHorizontalOverflow();
+
+        String combinedErrorsLower = (String.join(" | ", inlineErrors) + " " + toast).toLowerCase(Locale.ROOT);
+        boolean hasEmailValidation = combinedErrorsLower.contains("email");
+        boolean hasMobileValidation = combinedErrorsLower.contains("mobile")
+                || combinedErrorsLower.contains("phone")
+                || combinedErrorsLower.contains("digit");
+
+        Allure.addAttachment("Patient Demographics Validation & Length Diagnostics",
+                "FirstName(typed=25) -> actualLen=" + actualFirstName.length() + ", val='" + actualFirstName + "'"
+                        + "\nLastName(typed=25) -> actualLen=" + actualLastName.length() + ", val='" + actualLastName + "'"
+                        + "\nAddress1(typed=53) -> actualLen=" + actualAddress1.length() + ", val='" + actualAddress1 + "'"
+                        + "\nInvalidEmail='not-an-email', ShortMobile='123'"
+                        + "\nRejected=" + rejected
+                        + "\nStillOnDemographics=" + stillOnDemographics
+                        + "\nHasEmailValidation=" + hasEmailValidation
+                        + "\nHasMobileValidation=" + hasMobileValidation
+                        + "\nServerError=" + serverError
+                        + "\nHorizontalOverflow=" + overflow
+                        + "\nInlineErrors=" + inlineErrors
+                        + "\nToast='" + toast + "'"
+                        + "\nURL=" + getApplnUrl());
+
+        Assert.assertTrue(actualFirstName.length() <= 16,
+                "DEFECT: #firstName did not enforce maxlength=16; actual length=" + actualFirstName.length());
+        Assert.assertTrue(actualLastName.length() <= 16,
+                "DEFECT: #lastName did not enforce maxlength=16; actual length=" + actualLastName.length());
+        Assert.assertTrue(actualAddress1.length() <= 35,
+                "DEFECT: #address1 did not enforce maxlength=35; actual length=" + actualAddress1.length());
+        Assert.assertFalse(overflow,
+                "Horizontal layout overflow detected on Patient Demographics validation state.");
+        Assert.assertFalse(serverError,
+                "DEFECT: Submitting invalid email/short mobile triggered a raw server/500 error. Toast='" + toast + "'");
+        Assert.assertTrue(rejected && stillOnDemographics,
+                "DEFECT: Patient Demographics did not block submission with invalid email ('not-an-email') and short mobile ('123')!");
+        Assert.assertTrue(hasEmailValidation,
+                "DEFECT: Missing email validation feedback for 'not-an-email'. Errors=" + inlineErrors + ", Toast='" + toast + "'");
+        Assert.assertTrue(hasMobileValidation,
+                "DEFECT: Missing mobile length/format validation feedback for short mobile '123'. Errors="
+                        + inlineErrors + ", Toast='" + toast + "'");
     }
 
     // ==================== Datafaker Helpers (aligned with TC003 & TestDataGenerator) ====================

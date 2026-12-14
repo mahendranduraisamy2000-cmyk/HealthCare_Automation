@@ -150,6 +150,8 @@ public class CopayPage extends BaseClass {
             "//div[contains(@class,'create-copay-actions')]//button[@type='submit']");
     private static final By CANCEL_BTN = By.xpath(
             "//div[contains(@class,'create-copay-actions')]//button[.//span[text()='Cancel']]");
+    private static final By RESET_BTN = By.xpath(
+            "//div[contains(@class,'create-copay-actions')]//button[.//span[normalize-space()='Reset' or normalize-space()='Clear']]");
 
     // ==================== 3. Patient Demographics ("New patient" Branch) Locators ====================
 
@@ -1375,6 +1377,47 @@ public class CopayPage extends BaseClass {
         return LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 
+    public String getCheckNoValue() {
+        return isElementVisibleNow(CHECK_NO_INPUT) ? getInputValue(CHECK_NO_INPUT) : "";
+    }
+
+    public String getBankIssuedValue() {
+        return isElementVisibleNow(BANK_ISSUED_INPUT) ? getInputValue(BANK_ISSUED_INPUT) : "";
+    }
+
+    public boolean areCheckPaymentFieldsVisible() {
+        return isElementVisibleNow(CHECK_NO_INPUT)
+                || isElementVisibleNow(CHECK_DATE_INPUT)
+                || isElementVisibleNow(BANK_ISSUED_INPUT);
+    }
+
+    public boolean waitForCheckPaymentFieldsVisible() {
+        try {
+            return Boolean.TRUE.equals(waitShort(6).until(d ->
+                    isElementVisibleNow(CHECK_NO_INPUT)
+                            && isElementVisibleNow(CHECK_DATE_INPUT)
+                            && isElementVisibleNow(BANK_ISSUED_INPUT)));
+        } catch (TimeoutException e) {
+            return false;
+        }
+    }
+
+    public boolean waitForCheckPaymentFieldsHidden() {
+        try {
+            return Boolean.TRUE.equals(waitShort(6).until(d -> !areCheckPaymentFieldsVisible()));
+        } catch (TimeoutException e) {
+            return !areCheckPaymentFieldsVisible();
+        }
+    }
+
+    public boolean isResetButtonPresentOnCreateCopay() {
+        return isElementVisibleNow(RESET_BTN);
+    }
+
+    public void clickResetOnCreateCopay() {
+        safeClick(RESET_BTN);
+    }
+
     public void enterFileRefNo(String fileRefNo) {
         clearAndType(FILE_REF_NO_INPUT, fileRefNo);
     }
@@ -1765,12 +1808,20 @@ public class CopayPage extends BaseClass {
         clearAndType(DEMO_FIRST_NAME_INPUT, firstName);
     }
 
+    public String getDemoFirstNameValue() {
+        return getInputValue(DEMO_FIRST_NAME_INPUT);
+    }
+
     public void enterDemoMiddleName(String middleName) {
         clearAndType(DEMO_MIDDLE_NAME_INPUT, middleName);
     }
 
     public void enterDemoLastName(String lastName) {
         clearAndType(DEMO_LAST_NAME_INPUT, lastName);
+    }
+
+    public String getDemoLastNameValue() {
+        return getInputValue(DEMO_LAST_NAME_INPUT);
     }
 
     public String selectDemoSuffix(String suffix) {
@@ -1795,6 +1846,10 @@ public class CopayPage extends BaseClass {
 
     public void enterDemoAddress1(String address1) {
         clearAndType(DEMO_ADDRESS1_INPUT, address1);
+    }
+
+    public String getDemoAddress1Value() {
+        return getInputValue(DEMO_ADDRESS1_INPUT);
     }
 
     public void enterDemoAddress2(String address2) {

@@ -63,6 +63,18 @@ Feature: Billing Details - Patient Pay / CoPay
     And User performs rapid double-submit on Create Copay and triggers browser back navigation
     Then Create Copay double-submit and browser back should not cause duplicate submissions, stale payment data, or server errors
 
+  @CP028 @UI
+  Scenario: Switching payment modes on Create Copay toggles mode-specific fields cleanly and clears stale values on reset or reopen
+    When User navigates to Billing Details Patient Pay CoPay page
+    And User searches and selects Copay patient ID "1000350462"
+    Then Switching Create Copay payment modes between Cash, Credit Card, and Check should toggle fields cleanly and leave no stale values after reset or reopen
+
+  @CP029 @UI
+  Scenario: Cancel and Reset on Create Copay isolate draft state when reopening the patient form
+    When User navigates to Billing Details Patient Pay CoPay page
+    And User searches and selects Copay patient ID "1000350462"
+    Then Populating Create Copay draft fields, cancelling or resetting, and reopening patient "1000350462" should show a clean form without stale values
+
   @CP030 @Validation
   Scenario Outline: Verify Create Copay rejects or validates invalid Amount Paid inputs
     When User navigates to Billing Details Patient Pay CoPay page
@@ -94,6 +106,12 @@ Feature: Billing Details - Patient Pay / CoPay
     When User navigates to Billing Details Patient Pay CoPay page
     And User searches and selects Copay patient ID "1000350462"
     Then Create Copay File Ref and Remarks should enforce maxlength limits and safely handle XSS and SQL injection inputs
+
+  @CP033 @UI
+  Scenario: Submitting Amount Paid above and below displayed Copay Amount handles UI feedback cleanly without crashes
+    When User navigates to Billing Details Patient Pay CoPay page
+    And User searches and selects Copay patient ID "1000350462"
+    Then Submitting Amount Paid above and below the displayed Copay Amount for patient "1000350462" should handle UI feedback cleanly without crashes or hangs
 
   @CP042
   Scenario: Verify Cancel on Create Copay discards draft values and returns to Select Patient
@@ -148,3 +166,9 @@ Feature: Billing Details - Patient Pay / CoPay
     Then New Copay patient registration should succeed
     When User attempts to register a second patient reusing only National ID and Mobile with a new unique User Name and Email
     Then Duplicate National ID registration should be blocked independently with a clean validation error
+
+  @CP057 @UI @Validation
+  Scenario: Patient Demographics enforces length clamping and validates invalid email and short mobile inputs cleanly
+    When User navigates to Billing Details Patient Pay CoPay page
+    And User clicks New patient on Copay Select Patient page
+    Then Copay Patient Demographics should clamp over-length inputs and reject invalid email and short mobile without layout breakage or server errors
