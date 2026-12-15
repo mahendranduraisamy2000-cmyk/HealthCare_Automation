@@ -80,7 +80,7 @@ public class TC017_PracticeSpecificCode_StepDefination extends BaseClass {
 
     private void launchAndLoginAsOfficeManager() throws InterruptedException {
         resolveBaseUrl();
-        if (driver == null) {
+        if (getDriver() == null) {
             browserLaunch();
             maximizeWindow();
             implicitlyWait(ConfigReader.getInt("wait.implicit"));
