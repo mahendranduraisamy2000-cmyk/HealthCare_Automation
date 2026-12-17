@@ -137,10 +137,18 @@ public class TokenListModulePage extends BaseClass {
 
     // ---------- Table Helpers ----------
     public List<String> getTableHeaders() {
+        Object res = ((JavascriptExecutor) driver).executeScript(
+            "return Array.from(document.querySelectorAll('table thead th'))" +
+            ".map(function(th){ return th.innerText.replace(/\\s+/g,' ').trim(); })" +
+            ".filter(function(t){ return t.length > 0; });"
+        );
         List<String> headers = new ArrayList<>();
-        for (WebElement th : driver.findElements(By.xpath(TABLE_HEADERS))) {
-            String t = th.getText().replaceAll("\\s+", " ").trim();
-            if (!t.isEmpty()) headers.add(t);
+        if (res instanceof List<?>) {
+            for (Object item : (List<?>) res) {
+                if (item != null && !String.valueOf(item).isEmpty()) {
+                    headers.add(String.valueOf(item));
+                }
+            }
         }
         return headers;
     }
@@ -156,6 +164,28 @@ public class TokenListModulePage extends BaseClass {
             ".map(function(r){ var tds = r.querySelectorAll('td'); return tds.length > idx ? tds[idx].innerText.replace(/\\s+/g,' ').trim() : ''; });",
             zeroBasedColIndex
         );
+        List<String> vals = new ArrayList<>();
+        if (res instanceof List<?>) {
+            for (Object item : (List<?>) res) {
+                vals.add(item == null ? "" : String.valueOf(item));
+            }
+        }
+        return vals;
+    }
+
+    public List<String> getColumnValuesByHeader(String headerName) {
+        Object res = ((JavascriptExecutor) driver).executeScript(
+            "var target = arguments[0].trim().toLowerCase();" +
+            "var ths = Array.from(document.querySelectorAll('table thead th'));" +
+            "var idx = ths.findIndex(function(th){ return th.innerText.replace(/\\s+/g,' ').trim().toLowerCase() === target; });" +
+            "if (idx < 0) return null;" +
+            "return Array.from(document.querySelectorAll('tbody.ant-table-tbody tr.ant-table-row'))" +
+            ".map(function(r){ var tds = r.querySelectorAll('td'); return tds.length > idx ? tds[idx].innerText.replace(/\\s+/g,' ').trim() : ''; });",
+            headerName
+        );
+        if (res == null) {
+            return null;
+        }
         List<String> vals = new ArrayList<>();
         if (res instanceof List<?>) {
             for (Object item : (List<?>) res) {

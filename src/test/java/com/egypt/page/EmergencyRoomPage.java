@@ -50,9 +50,17 @@ public class EmergencyRoomPage extends BaseClass {
         wait.until(ExpectedConditions.urlContains("/appointment/emergency-room"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(ER_LIST_HEADING)));
         wait.until(d -> d.findElements(By.xpath(ER_TABLE_HEADERS)).size() >= 8);
-        wait.until(d -> d.findElements(By.xpath(ER_TABLE_ROWS)).size() > 0
-            || getMainContentText().contains("No data")
-            || getMainContentText().contains("0 of 0"));
+        wait.until(d -> {
+            Object spinning = ((JavascriptExecutor) d).executeScript("return document.querySelectorAll('.ant-spin-spinning').length;");
+            boolean notSpinning = spinning instanceof Number && ((Number) spinning).intValue() == 0;
+            return notSpinning && (d.findElements(By.xpath(ER_TABLE_ROWS)).size() > 0
+                || getMainContentText().contains("active admissions"));
+        });
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(8))
+                .until(d -> d.findElements(By.xpath(ER_TABLE_ROWS)).size() > 0);
+        } catch (org.openqa.selenium.TimeoutException ignored) {
+        }
     }
 
     public void waitForErAdmitFormLoaded() {
@@ -121,10 +129,18 @@ public class EmergencyRoomPage extends BaseClass {
 
     // ---------- ER List Table Helpers ----------
     public List<String> getTableHeaders() {
+        Object res = ((JavascriptExecutor) driver).executeScript(
+            "return Array.from(document.querySelectorAll('table thead th'))" +
+            ".map(function(th){ return th.innerText.replace(/\\s+/g,' ').trim(); })" +
+            ".filter(function(t){ return t.length > 0; });"
+        );
         List<String> headers = new ArrayList<>();
-        for (WebElement th : driver.findElements(By.xpath(ER_TABLE_HEADERS))) {
-            String t = th.getText().replaceAll("\\s+", " ").trim();
-            if (!t.isEmpty()) headers.add(t);
+        if (res instanceof List<?>) {
+            for (Object item : (List<?>) res) {
+                if (item != null && !String.valueOf(item).isEmpty()) {
+                    headers.add(String.valueOf(item));
+                }
+            }
         }
         return headers;
     }
@@ -134,11 +150,26 @@ public class EmergencyRoomPage extends BaseClass {
     }
 
     public List<String> getColumnValues(int zeroBasedColIndex) {
+        return getColumnValuesAtomic(zeroBasedColIndex);
+    }
+
+    public List<String> getColumnValuesByHeader(String headerName) {
+        Object res = ((JavascriptExecutor) driver).executeScript(
+            "var target = arguments[0].trim().toLowerCase();" +
+            "var ths = Array.from(document.querySelectorAll('table thead th'));" +
+            "var idx = ths.findIndex(function(th){ return th.innerText.replace(/\\s+/g,' ').trim().toLowerCase() === target; });" +
+            "if (idx < 0) return null;" +
+            "return Array.from(document.querySelectorAll('tbody.ant-table-tbody tr.ant-table-row'))" +
+            ".map(function(r){ var tds = r.querySelectorAll('td'); return tds.length > idx ? tds[idx].innerText.replace(/\\s+/g,' ').trim() : ''; });",
+            headerName
+        );
+        if (res == null) {
+            return null;
+        }
         List<String> vals = new ArrayList<>();
-        for (WebElement row : driver.findElements(By.xpath(ER_TABLE_ROWS))) {
-            List<WebElement> tds = row.findElements(By.tagName("td"));
-            if (tds.size() > zeroBasedColIndex) {
-                vals.add(tds.get(zeroBasedColIndex).getText().replaceAll("\\s+", " ").trim());
+        if (res instanceof List<?>) {
+            for (Object item : (List<?>) res) {
+                vals.add(item == null ? "" : String.valueOf(item));
             }
         }
         return vals;
