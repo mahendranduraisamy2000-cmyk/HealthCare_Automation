@@ -926,9 +926,11 @@ public class TC017_PracticeSpecificCode_StepDefination extends BaseClass {
     public void expired_session_submit_not_success() {
         String lower = lastSubmitFeedback.toLowerCase(Locale.ROOT);
         boolean redirectedOrRejected = getApplnUrl().contains("/login")
-                || !lower.contains("success");
+                || (!lower.contains("success")
+                        && !getApplnUrl().contains(PracticeSpecificCodeSearchPage.SEARCH_PATH));
         Assert.assertTrue(redirectedOrRejected,
-                "Expired session falsely reported success. Feedback: " + lastSubmitFeedback + ", URL: " + getApplnUrl());
+                "Expired session falsely saved/reported success instead of redirecting to /login. Feedback: "
+                        + lastSubmitFeedback + ", URL: " + getApplnUrl());
     }
 
     @When("User navigates to Billing Details Claim ICD10 and searches the created CPT code")
