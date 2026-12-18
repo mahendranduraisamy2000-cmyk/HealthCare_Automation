@@ -165,6 +165,7 @@ jobs:
           mvn clean test \
             -Dheadless=true \
             -Dwait.explicit=30 \
+            -Dwait.module.timeout=30 \
             -Dthread.count=2 \
             -Dcucumber.features="${{ matrix.features }}" \
             -Dcucumber.filter.tags="${{ matrix.tags }}"
@@ -180,6 +181,7 @@ jobs:
               -Dtest=FailedTestRunner \
               -Dheadless=true \
               -Dwait.explicit=30 \
+              -Dwait.module.timeout=30 \
               -Dthread.count=1 || true
           else
             echo "No failed scenarios to retry."

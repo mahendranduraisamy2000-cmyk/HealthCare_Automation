@@ -205,7 +205,7 @@ public class TC036_InsurancePayment_StepDefination extends BaseClass {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("password")))
                 .sendKeys(ConfigReader.get("staff.password"));
         UiSync.pace();
-        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("button[type='submit']"))).click();
+        safeClickLocator(By.cssSelector("button[type='submit']"));
         new WebDriverWait(driver, Duration.ofSeconds(ConfigReader.getInt("wait.login"))).until(
                 ExpectedConditions.visibilityOfElementLocated(
                         By.xpath("//span[contains(@class,'sidebar-label') and normalize-space()='Billing Details']")));

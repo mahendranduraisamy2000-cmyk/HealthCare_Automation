@@ -175,16 +175,16 @@ public class OfficeStaffPage extends BaseClass {
 		if (isCreatePageDisplayed()) {
 			return;
 		}
-		if (!getApplnUrl().toLowerCase().contains("staff")) {
+		if (!getApplnUrl().toLowerCase().contains("/staff/office")) {
 			openOfficeStaffFromSidebar();
 			if (isCreatePageDisplayed()) {
 				return;
 			}
 		}
-		if (getApplnUrl().toLowerCase().contains("staff") && isVisible(CREATE_NAV_BTN)) {
+		if (getApplnUrl().toLowerCase().contains("/staff/office") && isVisible(CREATE_NAV_BTN)) {
 			safeClickLocator(CREATE_NAV_BTN);
 		} else {
-			goToUrl(staffRoute("create"));
+			openOfficeStaffFromSidebar();
 		}
 		waitForPageReady();
 		waitUntilFluent(d -> isCreatePageDisplayed() || isVisible(SAVE_BTN));
@@ -195,7 +195,7 @@ public class OfficeStaffPage extends BaseClass {
 		if (isSearchPageDisplayed()) {
 			return;
 		}
-		if (discoveredStaffBaseRoute.isEmpty() && !getApplnUrl().toLowerCase().contains("staff")) {
+		if (!getApplnUrl().toLowerCase().contains("/staff/office")) {
 			openOfficeStaffFromSidebar();
 			if (isSearchPageDisplayed()) {
 				return;

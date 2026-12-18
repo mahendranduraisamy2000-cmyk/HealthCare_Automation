@@ -1,4 +1,4 @@
-@BedManagement @Regression
+@BedManagement @Regression @Owner_Harshini
 Feature: Bed Management - Create New Bed, Create Room Modal, and Bed Master
   As an authorized hospital staff user
   I want to manage rooms and beds via Create New Bed and Bed Master

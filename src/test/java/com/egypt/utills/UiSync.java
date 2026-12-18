@@ -30,9 +30,16 @@ public final class UiSync {
     private UiSync() {
     }
 
-    /** Explicit wait timeout in seconds (15 unless overridden with -Dwait.module.timeout). */
+    /** Explicit wait timeout in seconds (15 locally; auto-scales to wait.explicit in headless/CI unless -Dwait.module.timeout is set). */
     public static int timeoutSeconds() {
-        return readInt("wait.module.timeout", DEFAULT_TIMEOUT_SECONDS);
+        int configured = readInt("wait.module.timeout", -1);
+        if (configured > 0) {
+            return configured;
+        }
+        if (BaseClass.isHeadlessMode()) {
+            return Math.max(DEFAULT_TIMEOUT_SECONDS, readInt("wait.explicit", 30));
+        }
+        return DEFAULT_TIMEOUT_SECONDS;
     }
 
     public static Duration timeout() {

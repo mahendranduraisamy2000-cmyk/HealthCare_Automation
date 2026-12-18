@@ -226,14 +226,14 @@ public class BaseClass {
 						"--remote-allow-origins=*");
 			}
 			setDriver(new ChromeDriver(options));
-			getDriver().manage().timeouts().pageLoadTimeout(Duration.ofSeconds(ConfigReader.getInt("wait.pageload")));
-			getDriver().manage().timeouts().scriptTimeout(Duration.ofSeconds(30));
+			getDriver().manage().timeouts().pageLoadTimeout(Duration.ofSeconds(Math.max(60, ConfigReader.getInt("wait.pageload"))));
+			getDriver().manage().timeouts().scriptTimeout(Duration.ofSeconds(45));
 			if (headless) {
 				getDriver().manage().window().setSize(new Dimension(1920, 1080));
 			}
 		}
 
-		private static boolean isHeadlessMode() {
+		public static boolean isHeadlessMode() {
 			return "true".equalsIgnoreCase(System.getProperty("headless", "false"))
 					|| "true".equalsIgnoreCase(System.getenv("CI"));
 		}
@@ -267,7 +267,11 @@ public class BaseClass {
 
 	//5.Click
 		public  void elementClick(WebElement element) {
-			webdriverWait(15, element);
+			try {
+				clickableOfElementWait(15, element);
+			} catch (TimeoutException e) {
+				webdriverWait(15, element);
+			}
 			if (displayedMethod(element) && enabledMethod(element)) {
 				try {
 					element.click();
@@ -700,7 +704,9 @@ public class BaseClass {
 		}
 
 		public int getFluentTimeout() {
-			return getConfigIntOrDefault("wait.fluent.timeout", 25);
+			int configured = getConfigIntOrDefault("wait.fluent",
+					getConfigIntOrDefault("wait.fluent.timeout", 25));
+			return isHeadlessMode() ? Math.max(configured, getExplicitTimeout()) : configured;
 		}
 
 		public long getFluentPollingMs() {
@@ -708,7 +714,9 @@ public class BaseClass {
 		}
 
 		public int getPageLoadTimeout() {
-			return getConfigIntOrDefault("wait.pageLoad", 30);
+			int configured = getConfigIntOrDefault("wait.pageload",
+					getConfigIntOrDefault("wait.pageLoad", 30));
+			return isHeadlessMode() ? Math.max(configured, 60) : configured;
 		}
 
 		public WebDriverWait explicitWaitDriver() {
@@ -716,7 +724,10 @@ public class BaseClass {
 		}
 
 		public WebDriverWait explicitWaitDriver(long timeoutSec) {
-			return new WebDriverWait(getDriver(), Duration.ofSeconds(timeoutSec));
+			long effectiveSec = (isHeadlessMode() && timeoutSec >= 5)
+					? Math.max(timeoutSec, getExplicitTimeout())
+					: timeoutSec;
+			return new WebDriverWait(getDriver(), Duration.ofSeconds(effectiveSec));
 		}
 
 		public FluentWait<WebDriver> fluentWaitFor() {

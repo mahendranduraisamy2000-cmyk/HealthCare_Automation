@@ -126,7 +126,7 @@ public class TC023_EhrFee_StepDefination extends BaseClass {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("password")))
                 .sendKeys(ConfigReader.get("staff.password"));
         UiSync.pace();
-        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("button[type='submit']"))).click();
+        safeClickLocator(By.cssSelector("button[type='submit']"));
         // Login landing can be slower than normal page actions; reuse the existing wait.login setting
         new WebDriverWait(driver, Duration.ofSeconds(ConfigReader.getInt("wait.login"))).until(
                 ExpectedConditions.visibilityOfElementLocated(
