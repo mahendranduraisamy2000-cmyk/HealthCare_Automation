@@ -24,7 +24,7 @@ jobs:
         uses: browser-actions/setup-chrome@latest
 
       - name: Run Maven Tests
-        run: mvn clean test -Dheadless=true -Dcucumber.features="src/test/resources/Features/TC002_OfficeLocation.feature"
+        run: mvn clean test -Dheadless=true -Dcucumber.filter.tags="@OfficeLocation"
         continue-on-error: true
 
       - name: Install Allure CLI
