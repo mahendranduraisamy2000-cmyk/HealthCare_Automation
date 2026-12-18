@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="HealthCare Failed Scenarios Parallel Rerun Suite" parallel="tests" thread-count="3" data-provider-thread-count="3">
+    <test name="Failed Scenarios Parallel Rerun">
+        <classes>
+            <class name="com.egypt.runner.FailedTestRunner"/>
+        </classes>
+    </test>
+</suite>

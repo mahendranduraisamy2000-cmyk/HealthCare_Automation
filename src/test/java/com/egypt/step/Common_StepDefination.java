@@ -62,9 +62,9 @@ public class Common_StepDefination extends BaseClass {
 	@When("User selects the newly created Office Location")
 	public void user_selects_the_newly_created_office_location() {
 		if (onOfficeStaffPage()) {
-			TC008_OfficeStaff_StepDefination.selectNewlyCreatedLocationForOfficeStaff();
+			TC009_OfficeStaff_StepDefination.selectNewlyCreatedLocationForOfficeStaff();
 		} else {
-			String locationName = TC007_Physician_StepDefination.CREATED_LOCATION.get("facilityName");
+			String locationName = TC008_Physician_StepDefination.CREATED_LOCATION.get("facilityName");
 			Assert.assertNotNull(locationName, "No newly created Office Location available to select");
 			PhysicianPage physicianPage = new PhysicianPage(driver);
 			physicianPage.selectDropdownByText("locId1", locationName);

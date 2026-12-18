@@ -106,7 +106,7 @@ public class PhysicianPage extends BaseClass {
         MANDATORY_MESSAGES.put("password", "Password is required");
     }
 
-    private static String latestToast = "";
+    private static final ThreadLocal<String> LATEST_TOAST = ThreadLocal.withInitial(() -> "");
     private WebDriver driver;
     private String lastToast = "";
 
@@ -364,11 +364,11 @@ public class PhysicianPage extends BaseClass {
     private void clickAndCaptureToast(WebElement button) {
         safeClick(button);
         lastToast = "";
-        latestToast = "";
+        LATEST_TOAST.set("");
         for (int i = 0; i < 20 && lastToast.isEmpty(); i++) {
             lastToast = getToastMessages();
             if (!lastToast.isEmpty()) {
-                latestToast = lastToast;
+                LATEST_TOAST.set(lastToast);
                 break;
             }
             try {
@@ -444,11 +444,11 @@ public class PhysicianPage extends BaseClass {
     }
 
     public String getLastToast() {
-        return lastToast.isEmpty() ? latestToast : lastToast;
+        return lastToast.isEmpty() ? LATEST_TOAST.get() : lastToast;
     }
 
     public static String getLatestToast() {
-        return latestToast;
+        return LATEST_TOAST.get();
     }
 
     public boolean isSuccessMessageDisplayed() {

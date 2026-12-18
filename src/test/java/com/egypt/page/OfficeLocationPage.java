@@ -55,7 +55,7 @@ public class OfficeLocationPage extends BaseClass {
     private static final String SEARCH_FACILITY_NAME = "//input[@id='facilityName']";
     private static final String SEARCH_CITY = "//input[@id='city']";
     private static final String SEARCH_GOVERNORATE = "//input[@id='stateCode']/ancestor::div[contains(@class,'ant-select-selector')]";
-    private static final String SEARCH_AGAIN_BTN = "//button[normalize-space()='Search Again']";
+    private static final String SEARCH_AGAIN_BTN = "//button[normalize-space()='Search Again' or normalize-space()='Search']";
     private static final String RESULT_COUNT = "//*[starts-with(normalize-space(),'Found') and contains(normalize-space(),'Records')]";
     private static final String RESULT_ROWS = "//tr[contains(@class,'ant-table-row')]";
     private static final String NO_DATA = "//*[contains(@class,'ant-empty-description') or normalize-space()='No data']";
@@ -198,15 +198,53 @@ public class OfficeLocationPage extends BaseClass {
 
     // ---------- Navigation actions ----------
     public void clickPracticeDetails() {
-        elementClick(practiceDetailsMenu);
+        WebElement menu = clickableOfElementWait(explicitWait(), practiceDetailsMenu);
+        safeClickBtn(menu);
+    }
+
+    private void ensurePracticeDetailsExpanded() {
+        if (!isVisible(OFFICE_LOCATION_MENU)) {
+            clickPracticeDetails();
+            try {
+                explicitWaitDriver(5).until(
+                        org.openqa.selenium.support.ui.ExpectedConditions.elementToBeClickable(By.xpath(OFFICE_LOCATION_MENU)));
+            } catch (Exception e) {
+                if (!isVisible(OFFICE_LOCATION_MENU)) {
+                    jsClick(practiceDetailsMenu);
+                    explicitWaitDriver(5).until(
+                            org.openqa.selenium.support.ui.ExpectedConditions.elementToBeClickable(By.xpath(OFFICE_LOCATION_MENU)));
+                }
+            }
+        }
     }
 
     public void clickOfficeLocation() {
-        elementClick(officeLocationMenu);
+        ensurePracticeDetailsExpanded();
+        WebElement link = clickableOfElementWait(explicitWait(), officeLocationMenu);
+        safeClickBtn(link);
+        try {
+            explicitWaitDriver(8).until(d -> d.getCurrentUrl().contains("/location")
+                    && (!d.findElements(By.xpath(FACILITY_NAME)).isEmpty()
+                            || !d.findElements(By.xpath(BACK_TO_SEARCH_BTN)).isEmpty()));
+        } catch (Exception e) {
+            // Retry SPA click once if the first click landed during sidebar accordion transition
+            ensurePracticeDetailsExpanded();
+            WebElement retryLink = clickableOfElementWait(explicitWait(), officeLocationMenu);
+            jsClick(retryLink);
+        }
     }
 
     public void clickBackToSearch() {
-        elementClick(backToSearchBtn);
+        WebElement btn = clickableOfElementWait(explicitWait(), backToSearchBtn);
+        safeClickBtn(btn);
+        try {
+            explicitWaitDriver(5).until(d -> d.getCurrentUrl().contains("/location/search")
+                    || !d.findElements(By.xpath(SEARCH_FACILITY_NAME)).isEmpty());
+        } catch (Exception e) {
+            if (isVisible(BACK_TO_SEARCH_BTN)) {
+                jsClick(backToSearchBtn);
+            }
+        }
     }
 
     public boolean isPresent(String xpath) {
@@ -219,26 +257,41 @@ public class OfficeLocationPage extends BaseClass {
         return !elements.isEmpty() && displayedMethod(elements.get(0));
     }
 
-    /** Practice Details > Office Location opens the Create Location page directly. */
+    /** Practice Details > Office Location opens the Create Location page directly via SPA routing. */
     public void openCreateLocation() {
         if (!isPresent(FACILITY_NAME) || isPresent(SUBMIT_BTN) || isPresent(SUCCESS_MESSAGE)) {
-            if (!isVisible(OFFICE_LOCATION_MENU)) {
-                clickPracticeDetails();
-                waitForSeconds();
-            }
-            if (isVisible(OFFICE_LOCATION_MENU)) {
-                clickOfficeLocation();
+            if (isPresent(SUCCESS_MESSAGE) && isVisible(CREATE_ANOTHER_BTN)) {
+                clickCreateAnother();
             } else {
-                goToUrl(ConfigReader.get("app.url").replaceAll("/$", "") + "/location/create");
+                clickOfficeLocation();
+                try {
+                    explicitWaitDriver(8).until(
+                            org.openqa.selenium.support.ui.ExpectedConditions.visibilityOfElementLocated(By.xpath(FACILITY_NAME)));
+                } catch (Exception e) {
+                    // If already on /location/create (e.g. Confirm/Complete), bounce via Back to Search -> Office Location
+                    if (isVisible(BACK_TO_SEARCH_BTN)) {
+                        clickBackToSearch();
+                        explicitWaitDriver(8).until(
+                                org.openqa.selenium.support.ui.ExpectedConditions.visibilityOfElementLocated(By.xpath(SEARCH_FACILITY_NAME)));
+                    }
+                    clickOfficeLocation();
+                }
             }
         }
         webdriverWait(explicitWait(), facilityName);
     }
 
-    /** Opens the Office Location search page (direct URL - works from any page, incl. Create > Complete step). */
+    /** Opens the Office Location search page via SPA routing (avoids deep-link reload spinner in QA). */
     public void openSearchLocation() {
-        if (!isVisible(SEARCH_AGAIN_BTN)) {
-            goToUrl(ConfigReader.get("app.url").replaceAll("/$", "") + "/location/search");
+        if (!isVisible(SEARCH_FACILITY_NAME)) {
+            if (isVisible(BACK_TO_SEARCH_BTN)) {
+                clickBackToSearch();
+            } else {
+                clickOfficeLocation();
+                explicitWaitDriver(explicitWait()).until(
+                        org.openqa.selenium.support.ui.ExpectedConditions.elementToBeClickable(By.xpath(BACK_TO_SEARCH_BTN)));
+                clickBackToSearch();
+            }
         }
         webdriverWait(explicitWait(), searchFacilityName);
     }
@@ -494,16 +547,28 @@ public class OfficeLocationPage extends BaseClass {
     /** Search Governorate Ant select: open, type to filter if searchable, and click matching option. */
     public void selectSearchGovernorate(String value) {
         scrollElementToCenter(searchGovernorate);
-        safeClickBtn(searchGovernorate);
-        List<WebElement> inputs = driver.findElements(By.id("stateCode"));
-        if (!inputs.isEmpty() && !"true".equalsIgnoreCase(getDomProperty(inputs.get(0), "readOnly"))) {
-            inputs.get(0).sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
-            inputs.get(0).sendKeys(value);
-        }
         String option = "//div[contains(@class,'ant-select-dropdown') and not(contains(@class,'ant-select-dropdown-hidden'))]//div[contains(@class,'ant-select-item-option') and (@title='"
                 + value + "' or @title='" + value + " Governorate' or contains(@title,'" + value + "'))]";
-        WebElement opt = waitFor(option);
-        jsClick(opt);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            safeClickBtn(searchGovernorate);
+            List<WebElement> inputs = driver.findElements(By.id("stateCode"));
+            if (!inputs.isEmpty() && !"true".equalsIgnoreCase(getDomProperty(inputs.get(0), "readOnly"))) {
+                inputs.get(0).sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
+                inputs.get(0).sendKeys(value);
+            }
+            try {
+                WebElement opt = explicitWaitDriver(5).until(
+                        org.openqa.selenium.support.ui.ExpectedConditions.visibilityOfElementLocated(By.xpath(option)));
+                jsClick(opt);
+                waitForAntSpinnersToDisappear();
+                return;
+            } catch (Exception ignored) {
+                if (attempt == 1) {
+                    WebElement opt = waitFor(option);
+                    jsClick(opt);
+                }
+            }
+        }
         waitForAntSpinnersToDisappear();
     }
 

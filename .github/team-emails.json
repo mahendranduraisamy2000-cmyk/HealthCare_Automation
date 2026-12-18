@@ -1,0 +1,72 @@
+{
+  "_comment": "One-time team email directory. Do NOT list modules here — modules are auto-discovered from src/test/resources/Feature/*.feature using @Owner_<Name> tags or Git author history.",
+  "teamLeadEmail": "m.sveeraraman@gmail.com",
+  "fallbackEmail": "mahendranduraisamy2000@gmail.com",
+  "members": {
+    "Mahendran": {
+      "email": "mahendranduraisamy2000@gmail.com",
+      "gitAliases": [
+        "mahendran",
+        "mahendranduraisamy2000-cmyk",
+        "mahendranduraisamy2000@gmail.com",
+        "maahi082000@gmail.com"
+      ]
+    },
+    "Krishna": {
+      "email": "krishnavamsisudhakar2000@gmail.com",
+      "gitAliases": [
+        "krishnavamsi",
+        "krishnavamsisudhakar2000@gmail.com"
+      ]
+    },
+    "Karthik": {
+      "email": "karthiksrinivasan150@gmail.com",
+      "gitAliases": [
+        "karthik",
+        "karthiksrinivasan150@gmail.com",
+        "karthiksrinivasan30@gmail.com"
+      ]
+    },
+    "Dinesh": {
+      "email": "dineshsk280200@gmail.com",
+      "gitAliases": [
+        "dinesh",
+        "dine00sh@gmail.com",
+        "dineshsk280200@gmail.com",
+        "dineshsk280200-rgb"
+      ]
+    },
+    "Sanchai": {
+      "email": "sanchaikumar345@gmail.com",
+      "gitAliases": [
+        "sanchai",
+        "sanchaikumar345@gmail.com",
+        "sanchaikumarg36@gmail.com"
+      ]
+    },
+    "Santhosh": {
+      "email": "santhosh71.ece@gmail.com",
+      "gitAliases": [
+        "santhosh",
+        "santhosh71.ece@gmail.com",
+        "sandhiya"
+      ]
+    },
+    "Lekas": {
+      "email": "lekasundar23@gmail.com",
+      "gitAliases": [
+        "lekas",
+        "lekasundar23@gmail.com",
+        "lekas@lekasundar"
+      ]
+    },
+    "Harshini": {
+      "email": "vpharshini0911@gmail.com",
+      "gitAliases": [
+        "harshini",
+        "v.p.harshini",
+        "vpharshini0911@gmail.com"
+      ]
+    }
+  }
+}

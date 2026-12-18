@@ -1,0 +1,27 @@
+﻿"S No","Module","Description","Steps to Repoduce","Assign","Priority","Status"
+"1","Practice Specific Code (TC33 - Failed Scenario: TC33_TC34_TC35_TC36)","[Direct Failure] Modifier field value does not persist after creating a full-field Practice Specific Code. Allure Error: 'Modifier did not persist. expected [26] but found []'.","1. Log in as Office Manager (HOSPVALUE01).
+2. Navigate to Search/Modify -> Billing Details -> Practice Specific Code (/codes/cpt/search).
+3. Click Create CPT Code (/codes/cpt/create).
+4. Fill all fields: Code Type=CPT, Fee Schedule=Yes, unique New Practice Specific Code*, Modifier=26, Default Insurance Price=200, Percentage=25, Adjusted Final Price=150, Approval Type=PRE_APPROVED, Description*, Effective From=12/01/2026, Effective To=06/30/2027, Remarks.
+5. Click Submit.
+6. Search the created code on Search Code and click its Code link to open Modify CPT Code.
+7. Expected: Modifier displays '26'. Actual: Modifier input is blank ('').","Backend / Full-Stack Dev","High","Open"
+"2","Practice Specific Code (TC34 - Failed Scenario: TC33_TC34_TC35_TC36)","[Impacted in Failed Scenario] Create code with Fee Schedule = Yes persisted on Modify CPT Code, but the combined scenario aborted on the Modifier persistence failure ('expected [26] but found []') before full verification completed.","1. Navigate to Search Code -> Create CPT Code (/codes/cpt/create).
+2. Create a CPT code with Fee Schedule=Yes, Modifier=26, and all other fields populated.
+3. Submit, search the created code, and open Modify CPT Code.
+4. Observe Fee Schedule='Yes' persisted, while scenario failed on Modifier persistence check; re-verify standalone after TC33 Modifier bug is fixed.","Backend / Full-Stack Dev","Medium","Blocked by TC33"
+"3","Practice Specific Code (TC35 - Failed Scenario: TC33_TC34_TC35_TC36)","[Impacted in Failed Scenario] Code Type (CPT) + Approval Type (PRE_APPROVED) displayed correctly in Search Code results, but the Modify CPT Code Approval Type verification step was halted by the preceding Modifier persistence failure.","1. Navigate to Search Code -> Create CPT Code (/codes/cpt/create).
+2. Select Code Type=CPT and Approval Type=PRE_APPROVED with Modifier=26 and valid mandatory fields.
+3. Submit and search the code on Search Code (Approval Type displays PRE_APPROVED).
+4. Open Modify CPT Code via the Code link.
+5. Assertion failed on Modifier before reaching Approval Type persistence assertion on Modify screen.","Backend / Full-Stack Dev","Medium","Blocked by TC33"
+"4","Practice Specific Code (TC36 - Failed Scenario: TC33_TC34_TC35_TC36)","[Impacted in Failed Scenario / Pricing Check] Default Insurance Price (200.00) displayed in Search Code, but Percentage (25) & Adjusted Final Price (150) / Default Billing Price EGP persistence check failed within combined scenario due to Modifier persistence error (and Search Code shows DEFAULT BILLING PRICE EGP = 0.00).","1. Navigate to Search Code -> Create CPT Code (/codes/cpt/create).
+2. Enter Default Insurance Price=200, Percentage=25, Adjusted Final Price=150, Modifier=26, and mandatory fields.
+3. Submit and search the created code on Search Code.
+4. Observe DEFAULT INSURANCE PRICE EGP=200.00 while DEFAULT BILLING PRICE EGP=0.00.
+5. Open Modify CPT Code: scenario failed on Modifier assertion ('expected [26] but found []').","Billing / Full-Stack Dev","High","Open"
+"5","Practice Specific Code (TC62 - Failed Scenario: TC62)","[Direct Failure - Security] Expired session before Submit still saves a Practice Specific Code instead of rejecting with 401 and redirecting to login. Allure Error: 'Expired session falsely reported success. Feedback: Information saved successfully!, URL: .../ehb-QA/codes/cpt/search'.","1. Log in as Office Manager and open Create CPT Code (/codes/cpt/create).
+2. Select Code Type=CPT, enter a unique synthetic New Practice Specific Code* and valid Description*.
+3. Clear browser cookies, window.localStorage, and window.sessionStorage to simulate session expiry.
+4. Click Submit.
+5. Expected: Request rejected and user redirected to /login. Actual: Application displays 'Information saved successfully!' and navigates to /codes/cpt/search.","Backend / Security Dev","High","Open"

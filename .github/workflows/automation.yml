@@ -1,0 +1,330 @@
+name: HealthCare Automation CI/CD
+
+on:
+  # 1. Daily 9:00 AM IST (03:30 UTC) — Full Suite (8 parallel teammate shards)
+  #    -> Individual module report to each teammate + Full merged report to Team Lead
+  schedule:
+    - cron: '30 3 * * *'
+
+  # 2. Push to Sub-Branch (HealthCare_QA / ci-test) -> Smart git diff (only changed module -> pusher email)
+  # 3. Merge/Push to Main Branch (feature/healthcare-automation) -> Full Suite -> Report to ALL team members
+  push:
+    branches:
+      - "feature/healthcare-automation"
+      - "HealthCare_QA"
+      - "ci-test"
+
+  # Optional instant on-demand run (no YAML editing needed)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Execution mode (teammate = 1 teammate's modules, full = all teammates + lead, custom = tags)"
+        required: true
+        default: "teammate"
+        type: choice
+        options:
+          - teammate
+          - full
+          - custom
+      owner:
+        description: "Teammate name (used when mode=teammate)"
+        required: false
+        default: "Mahendran"
+        type: choice
+        options:
+          - Mahendran
+          - Krishna
+          - Karthik
+          - Dinesh
+          - Sanchai
+          - Santhosh
+          - Lekas
+          - Harshini
+      tags:
+        description: "Cucumber tags (used only when mode=custom, e.g. @OfficeLocation or @Smoke)"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  # ============================================================================
+  # JOB 1: Dynamic Auto-Discovery (Scales automatically as modules grow 40 -> 200+)
+  # ============================================================================
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      has_jobs: ${{ steps.discover.outputs.has_jobs }}
+      matrix: ${{ steps.discover.outputs.matrix }}
+      send_individual_email: ${{ steps.plan.outputs.send_individual_email }}
+      send_merged_email: ${{ steps.plan.outputs.send_merged_email }}
+      merged_recipients: ${{ steps.recipients.outputs.merged_recipients }}
+      run_label: ${{ steps.plan.outputs.run_label }}
+
+    steps:
+      - name: Checkout full history for owner & diff detection
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine CI/CD Mode & Notification Policy
+        id: plan
+        run: |
+          EVENT="${{ github.event_name }}"
+          REF="${{ github.ref_name }}"
+          if [ "$EVENT" = "schedule" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
+            echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
+            echo "recipient_group=lead" >> "$GITHUB_OUTPUT"
+            echo "run_label=Daily 9AM IST Full Regression" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = "push" ] && [ "$REF" = "feature/healthcare-automation" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "send_individual_email=false" >> "$GITHUB_OUTPUT"
+            echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
+            echo "recipient_group=all" >> "$GITHUB_OUTPUT"
+            echo "run_label=Main Branch Merge (feature/healthcare-automation)" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+            if [ "${{ inputs.mode }}" = "teammate" ]; then
+              echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
+              echo "send_merged_email=false" >> "$GITHUB_OUTPUT"
+              echo "recipient_group=none" >> "$GITHUB_OUTPUT"
+              echo "run_label=On-Demand Run (${{ inputs.owner }})" >> "$GITHUB_OUTPUT"
+            elif [ "${{ inputs.mode }}" = "full" ]; then
+              echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
+              echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
+              echo "recipient_group=lead" >> "$GITHUB_OUTPUT"
+              echo "run_label=On-Demand Full Team Regression" >> "$GITHUB_OUTPUT"
+            else
+              echo "send_individual_email=false" >> "$GITHUB_OUTPUT"
+              echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
+              echo "recipient_group=lead" >> "$GITHUB_OUTPUT"
+              echo "run_label=On-Demand Custom Tags" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            # Sub-branch push (HealthCare_QA / ci-test) -> run ONLY changed module(s) & email pusher
+            echo "mode=diff" >> "$GITHUB_OUTPUT"
+            echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
+            echo "send_merged_email=false" >> "$GITHUB_OUTPUT"
+            echo "recipient_group=none" >> "$GITHUB_OUTPUT"
+            echo "run_label=Sub-Branch Push ($REF)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Auto-Discover Feature Modules & Teammate Matrix
+        id: discover
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          python3 .github/scripts/discover_matrix.py discover \
+            --mode "${{ steps.plan.outputs.mode }}" \
+            --before "${{ github.event.before }}" \
+            --head "${{ github.sha }}" \
+            --commit-msg "$COMMIT_MSG" \
+            --custom-tags "${{ inputs.tags }}" \
+            --owner "${{ inputs.owner }}"
+
+      - name: Resolve Merged Report Recipients
+        id: recipients
+        run: |
+          GROUP="${{ steps.plan.outputs.recipient_group }}"
+          if [ "$GROUP" = "all" ]; then
+            echo "merged_recipients=${{ steps.discover.outputs.all_team_emails }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "merged_recipients=${{ steps.discover.outputs.team_lead_email }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ============================================================================
+  # JOB 2: Parallel Teammate Module Execution + Auto-Retry + Individual Email
+  # ============================================================================
+  run-tests:
+    needs: discover
+    if: needs.discover.outputs.has_jobs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.discover.outputs.matrix) }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Set up Chrome Browser
+        uses: browser-actions/setup-chrome@latest
+
+      - name: Run Maven Tests (${{ matrix.owner }} - ${{ matrix.feature_count }} feature(s))
+        run: |
+          mvn clean test \
+            -Dheadless=true \
+            -Dwait.explicit=30 \
+            -Dwait.module.timeout=30 \
+            -Dthread.count=2 \
+            -Dcucumber.features="${{ matrix.features }}" \
+            -Dcucumber.filter.tags="${{ matrix.tags }}"
+        continue-on-error: true
+
+      - name: Auto-Retry Failed Scenarios Once (CI/CD Stability)
+        if: always()
+        run: |
+          if [ -s target/failed_scenarios.txt ]; then
+            echo "Retrying failed scenarios once in sequential mode..."
+            cat target/failed_scenarios.txt
+            mvn test-compile surefire:test \
+              -Dtest=FailedTestRunner \
+              -Dheadless=true \
+              -Dwait.explicit=30 \
+              -Dwait.module.timeout=30 \
+              -Dthread.count=1 || true
+          else
+            echo "No failed scenarios to retry."
+          fi
+
+      - name: Upload Raw Allure Results for Full Suite Merge
+        if: always() && needs.discover.outputs.send_merged_email == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-${{ matrix.id }}
+          path: target/allure-results
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Install Allure CLI
+        if: always() && needs.discover.outputs.send_individual_email == 'true'
+        run: |
+          wget -q https://github.com/allure-framework/allure2/releases/download/2.29.0/allure-2.29.0.tgz
+          tar -zxf allure-2.29.0.tgz
+          sudo mv allure-2.29.0 /opt/allure
+          sudo ln -s /opt/allure/bin/allure /usr/local/bin/allure
+
+      - name: Generate Teammate Allure Report & Summary
+        id: summary
+        if: always() && needs.discover.outputs.send_individual_email == 'true'
+        run: |
+          allure generate target/allure-results --clean --single-file -o allure-report
+          python3 .github/scripts/discover_matrix.py summary \
+            --results-dir target/allure-results \
+            --report-file allure-report/index.html
+
+      - name: Upload Teammate Allure Report Artifact
+        if: always() && needs.discover.outputs.send_individual_email == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-${{ matrix.id }}
+          path: allure-report/index.html
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Send Individual Report Email to ${{ matrix.owner }}
+        if: always() && needs.discover.outputs.send_individual_email == 'true'
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          subject: "[${{ needs.discover.outputs.run_label }}] ${{ matrix.owner }} Modules - ${{ steps.summary.outputs.passed }}/${{ steps.summary.outputs.total }} Passed"
+          to: ${{ matrix.email }}
+          from: "HealthCare QA Automation"
+          body: |
+            Hi ${{ matrix.owner }},
+
+            Trigger : ${{ needs.discover.outputs.run_label }}
+            Branch  : ${{ github.ref_name }}
+
+            Your Module Execution Summary:
+            - Total   : ${{ steps.summary.outputs.total }}
+            - Passed  : ${{ steps.summary.outputs.passed }}
+            - Failed  : ${{ steps.summary.outputs.failed }}
+            - Broken  : ${{ steps.summary.outputs.broken }}
+            - Report  : index.html (${{ steps.summary.outputs.size_mb }} MB)
+
+            Module Breakdown:
+            ${{ steps.summary.outputs.breakdown }}
+
+            Allure HTML report attached (if < 22 MB) and also available in GitHub Actions Artifacts:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          attachments: ${{ steps.summary.outputs.attach_file }}
+
+  # ============================================================================
+  # JOB 3: Merge All Shards -> Full Suite Allure Report -> Team Lead / All Team
+  # ============================================================================
+  merge-and-notify:
+    needs: [discover, run-tests]
+    if: always() && needs.discover.outputs.has_jobs == 'true' && needs.discover.outputs.send_merged_email == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code (for helper script & team config)
+        uses: actions/checkout@v4
+
+      - name: Download All Teammate Allure Results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: allure-results-*
+          path: merged-allure-results
+          merge-multiple: true
+
+      - name: Install Allure CLI
+        run: |
+          wget -q https://github.com/allure-framework/allure2/releases/download/2.29.0/allure-2.29.0.tgz
+          tar -zxf allure-2.29.0.tgz
+          sudo mv allure-2.29.0 /opt/allure
+          sudo ln -s /opt/allure/bin/allure /usr/local/bin/allure
+
+      - name: Generate Full Merged Single-File Allure Report & Summary
+        id: summary
+        run: |
+          allure generate merged-allure-results --clean --single-file -o allure-report
+          python3 .github/scripts/discover_matrix.py summary \
+            --results-dir merged-allure-results \
+            --report-file allure-report/index.html
+
+      - name: Upload Full Suite Allure Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-full-suite
+          path: allure-report/index.html
+          retention-days: 30
+
+      - name: Send Full Suite Report Email
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          subject: "[${{ needs.discover.outputs.run_label }}] Full Suite - ${{ steps.summary.outputs.passed }}/${{ steps.summary.outputs.total }} Passed"
+          to: ${{ needs.discover.outputs.merged_recipients }}
+          from: "HealthCare QA Automation"
+          body: |
+            Hi Team,
+
+            Full HealthCare Automation execution completed.
+
+            Trigger : ${{ needs.discover.outputs.run_label }}
+            Branch  : ${{ github.ref_name }}
+            Commit  : ${{ github.sha }}
+
+            Overall Execution Summary:
+            - Total   : ${{ steps.summary.outputs.total }}
+            - Passed  : ${{ steps.summary.outputs.passed }}
+            - Failed  : ${{ steps.summary.outputs.failed }}
+            - Broken  : ${{ steps.summary.outputs.broken }}
+            - Report  : index.html (${{ steps.summary.outputs.size_mb }} MB)
+
+            Per-Module Breakdown:
+            ${{ steps.summary.outputs.breakdown }}
+
+            Note: Single-file Allure report (index.html) is attached automatically when under 22 MB, and ALWAYS downloadable from GitHub Actions Artifacts (allure-report-full-suite):
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          attachments: ${{ steps.summary.outputs.attach_file }}

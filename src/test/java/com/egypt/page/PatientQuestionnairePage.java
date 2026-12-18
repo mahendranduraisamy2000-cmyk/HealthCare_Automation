@@ -321,12 +321,20 @@ public class PatientQuestionnairePage extends BaseClass {
     }
 
     public String getChoiceValue(int index) {
-        String val = getChoiceElement(index).getDomProperty("value");
+        List<WebElement> els = driver.findElements(By.id("choice" + index));
+        if (els.isEmpty()) {
+            return "";
+        }
+        String val = els.get(0).getDomProperty("value");
         return val == null ? "" : val;
     }
 
     public boolean isChoiceDisabled(int index) {
-        return "true".equalsIgnoreCase(getChoiceElement(index).getDomProperty("disabled"));
+        List<WebElement> els = driver.findElements(By.id("choice" + index));
+        if (els.isEmpty() || !displayedMethod(els.get(0))) {
+            return true;
+        }
+        return "true".equalsIgnoreCase(els.get(0).getDomProperty("disabled"));
     }
 
     public boolean areAllChoicesDisabled() {
@@ -383,7 +391,11 @@ public class PatientQuestionnairePage extends BaseClass {
     }
 
     public boolean isAttachButtonDisabled() {
-        return "true".equalsIgnoreCase(attachBtn.getDomProperty("disabled"));
+        List<WebElement> btns = driver.findElements(By.xpath(ATTACH_BTN));
+        if (btns.isEmpty() || !displayedMethod(btns.get(0))) {
+            return true;
+        }
+        return "true".equalsIgnoreCase(btns.get(0).getDomProperty("disabled"));
     }
 
     // ---------- File Attachments ----------
@@ -417,8 +429,11 @@ public class PatientQuestionnairePage extends BaseClass {
     }
 
     public String getSearchPageHeading() {
-        new WebDriverWait(driver, Duration.ofSeconds(15))
-            .until(ExpectedConditions.visibilityOfElementLocated(By.xpath(SEARCH_BTN)));
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(10))
+                .until(ExpectedConditions.visibilityOfElementLocated(By.xpath(SEARCH_BTN)));
+        } catch (Exception ignored) {
+        }
         List<WebElement> hs = driver.findElements(By.xpath("//h2"));
         return hs.isEmpty() ? "" : hs.get(0).getText().trim();
     }
