@@ -8,7 +8,7 @@ import io.cucumber.testng.CucumberOptions;
 @CucumberOptions(features = "src/test/resources/Feature", glue = { "com.egypt.step", "com.egypt.hooks" },
 
 
-        tags = "@OfficeLocation",
+        tags = "not @Guarded",
 
         plugin = {
                 "pretty",

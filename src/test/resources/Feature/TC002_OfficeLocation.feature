@@ -1,4 +1,4 @@
-@OfficeLocation
+@OfficeLocation @Owner_Mahendran
 Feature: Office Location Management
   As an authorized staff user
   I want to create, search, view and modify office locations

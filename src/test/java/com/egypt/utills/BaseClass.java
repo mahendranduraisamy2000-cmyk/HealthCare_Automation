@@ -215,12 +215,19 @@ public class BaseClass {
 				options.addArguments(
 						"--headless=new",
 						"--window-size=1920,1080",
+						"--window-position=0,0",
 						"--force-device-scale-factor=1",
 						"--no-sandbox",
 						"--disable-dev-shm-usage",
-						"--disable-gpu");
+						"--disable-gpu",
+						"--disable-extensions",
+						"--disable-notifications",
+						"--disable-popup-blocking",
+						"--remote-allow-origins=*");
 			}
 			setDriver(new ChromeDriver(options));
+			getDriver().manage().timeouts().pageLoadTimeout(Duration.ofSeconds(ConfigReader.getInt("wait.pageload")));
+			getDriver().manage().timeouts().scriptTimeout(Duration.ofSeconds(30));
 			if (headless) {
 				getDriver().manage().window().setSize(new Dimension(1920, 1080));
 			}
@@ -249,9 +256,12 @@ public class BaseClass {
 	//4.sendkeys
 		public  void elementSendKeys(WebElement element, String data) {
 			webdriverWait(20, element);
-			//if (enabledMethod(element) && displayedMethod(element)) {
+			try {
 				element.sendKeys(data);
-			//}
+			} catch (ElementNotInteractableException e) {
+				scrollElementToCenter(element);
+				element.sendKeys(data);
+			}
 
 		}
 
@@ -261,7 +271,7 @@ public class BaseClass {
 			if (displayedMethod(element) && enabledMethod(element)) {
 				try {
 					element.click();
-				} catch (ElementClickInterceptedException e) {
+				} catch (ElementNotInteractableException e) {
 					scrollElementToCenter(element);
 					jsClick(element);
 				}
@@ -507,10 +517,11 @@ public class BaseClass {
 	        }
 	    }
 
-		// 33. WebdriveWait
+		// 33. WebdriveWait (auto-scales normal waits up to wait.explicit in headless/CI mode)
 
 		public  WebElement webdriverWait(long sec, WebElement element) {
-			WebDriverWait wait = new WebDriverWait(getDriver(), Duration.ofSeconds(sec));
+			long effectiveSec = (isHeadlessMode() && sec >= 5) ? Math.max(sec, getExplicitTimeout()) : sec;
+			WebDriverWait wait = new WebDriverWait(getDriver(), Duration.ofSeconds(effectiveSec));
 			WebElement time = wait.until(ExpectedConditions.visibilityOf(element));
 			return time;
 		}
@@ -518,7 +529,8 @@ public class BaseClass {
 		//33.1. Webdriver Wait to be click
 		
 		public WebElement clickableOfElementWait(long sec, WebElement element) {
-			WebDriverWait wait = new WebDriverWait(getDriver(), Duration.ofSeconds(sec));
+			long effectiveSec = (isHeadlessMode() && sec >= 5) ? Math.max(sec, getExplicitTimeout()) : sec;
+			WebDriverWait wait = new WebDriverWait(getDriver(), Duration.ofSeconds(effectiveSec));
 			return wait.until(ExpectedConditions.elementToBeClickable(element));
 		}
 
@@ -571,14 +583,16 @@ public class BaseClass {
 			webdriverWait(10, element).clear();
 		}
 
-		// 40. screenshot
+		// 40. screenshot (cross-platform path for Windows & Linux CI/CD)
 		public void getScreenShot(String name) throws IOException {
 
 			TakesScreenshot localTs = (TakesScreenshot) getDriver();
 			File screenshotAs = localTs.getScreenshotAs(OutputType.FILE);
-			
-			FileUtils.copyFile(screenshotAs,
-					new File("C:\\Users\\User\\eclipse-workspacemagi\\OMRBranchSeleniumTasks_Mahendran\\"+name+".png"));
+			File destDir = new File("target", "screenshots");
+			if (!destDir.exists()) {
+				destDir.mkdirs();
+			}
+			FileUtils.copyFile(screenshotAs, new File(destDir, name + ".png"));
 			
 		}
 
