@@ -4,7 +4,7 @@ import io.cucumber.testng.AbstractTestNGCucumberTests;
 import io.cucumber.testng.CucumberOptions;
 
 /**
- * Dedicated runner for the Insurance Payment module (TC022_InsurancePayment.feature).
+ * Dedicated runner for the Insurance Payment module (TC036_InsurancePayment.feature).
  * Runs one scenario at a time. Scenarios tagged @Guarded (real payment posting) are excluded.
  *
  * Eclipse         : right-click -> Run As -> TestNG Test
@@ -13,7 +13,7 @@ import io.cucumber.testng.CucumberOptions;
  * Demo pace       : add "-Daction.delay.ms=1000"
  */
 @CucumberOptions(
-    features = "src/test/resources/Feature/TC022_InsurancePayment.feature",
+    features = "src/test/resources/Feature/TC036_InsurancePayment.feature",
     glue = {"com.egypt.step", "com.egypt.hooks"},
     tags = "@InsurancePayment and not @Guarded",
     plugin = {

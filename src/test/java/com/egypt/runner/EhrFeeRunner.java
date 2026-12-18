@@ -4,7 +4,7 @@ import io.cucumber.testng.AbstractTestNGCucumberTests;
 import io.cucumber.testng.CucumberOptions;
 
 /**
- * Dedicated runner for the EHR Fee module only (TC019_EhrFee.feature).
+ * Dedicated runner for the EHR Fee module only (TC023_EhrFee.feature).
  *
  * How to run manually:
  * - Eclipse : Right-click this file -> Run As -> TestNG Test
@@ -17,7 +17,7 @@ import io.cucumber.testng.CucumberOptions;
  *
  * The shared TestRunnerClass is left untouched.
  */
-@CucumberOptions(features = "src/test/resources/Feature/TC017_EhrFee.feature", glue = { "com.egypt.step",
+@CucumberOptions(features = "src/test/resources/Feature/TC023_EhrFee.feature", glue = { "com.egypt.step",
         "com.egypt.hooks" }, tags = "@EhrFee", plugin = {
                 "pretty",
                 "html:target/cucumber-reports/ehr-fee.html",
