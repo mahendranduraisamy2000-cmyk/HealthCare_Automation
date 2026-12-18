@@ -147,9 +147,13 @@ public class LoginPage extends BaseClass {
     }
 
     public void clickBtn() {
-        webdriverWait(10, login_Btn);
-        scrollDownAndScrollUp(false, login_Btn);
-        elementClick(login_Btn);
+        webdriverWait(20, login_Btn);
+        scrollElementToCenter(login_Btn);
+        try {
+            elementClick(login_Btn);
+        } catch (Exception e) {
+            jsClick(login_Btn);
+        }
     }
 
     public void clickPasswordVisibilityIcon() {

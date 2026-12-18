@@ -17,6 +17,7 @@ import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.Nullable;
 import org.openqa.selenium.Alert;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Dimension;
 import org.openqa.selenium.ElementClickInterceptedException;
 import org.openqa.selenium.ElementNotInteractableException;
 import org.openqa.selenium.HasCapabilities;
@@ -203,17 +204,31 @@ public class BaseClass {
 //		}
 //		return res;
 //	}
-	//1. Chrome Driver (ThreadLocal isolated for parallel execution; supports -Dheadless=true for CI/CD)
+	//1. Chrome Driver (ThreadLocal isolated for parallel execution; supports -Dheadless=true and CI=true for CI/CD)
 		public static void browserLaunch() {
 			if (getDriver() != null) {
 				quitDriver();
 			}
 			ChromeOptions options = new ChromeOptions();
-			boolean headless = "true".equalsIgnoreCase(System.getProperty("headless", "false"));
+			boolean headless = isHeadlessMode();
 			if (headless) {
-				options.addArguments("--headless=new", "--window-size=1920,1080", "--no-sandbox", "--disable-dev-shm-usage");
+				options.addArguments(
+						"--headless=new",
+						"--window-size=1920,1080",
+						"--force-device-scale-factor=1",
+						"--no-sandbox",
+						"--disable-dev-shm-usage",
+						"--disable-gpu");
 			}
 			setDriver(new ChromeDriver(options));
+			if (headless) {
+				getDriver().manage().window().setSize(new Dimension(1920, 1080));
+			}
+		}
+
+		private static boolean isHeadlessMode() {
+			return "true".equalsIgnoreCase(System.getProperty("headless", "false"))
+					|| "true".equalsIgnoreCase(System.getenv("CI"));
 		}
 
 	//2. get Url
@@ -222,9 +237,13 @@ public class BaseClass {
 		}
 
 		
-	//3. maximize
+	//3. maximize (uses explicit 1920x1080 in headless/CI because window().maximize() shrinks headless Linux Chrome to 800x600)
 		public static void maximizeWindow() {
-			getDriver().manage().window().maximize();
+			if (isHeadlessMode()) {
+				getDriver().manage().window().setSize(new Dimension(1920, 1080));
+			} else {
+				getDriver().manage().window().maximize();
+			}
 		}
 
 	//4.sendkeys
@@ -238,9 +257,14 @@ public class BaseClass {
 
 	//5.Click
 		public  void elementClick(WebElement element) {
-			webdriverWait(10, element);
+			webdriverWait(15, element);
 			if (displayedMethod(element) && enabledMethod(element)) {
-				element.click();
+				try {
+					element.click();
+				} catch (ElementClickInterceptedException e) {
+					scrollElementToCenter(element);
+					jsClick(element);
+				}
 			}
 
 		}
