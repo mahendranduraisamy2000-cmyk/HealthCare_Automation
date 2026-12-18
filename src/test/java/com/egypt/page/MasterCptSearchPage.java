@@ -26,8 +26,10 @@ import com.egypt.utills.BaseClass;
 import com.egypt.utills.ConfigReader;
 
 /**
- * Page Object for Search/Modify -> Billing Details -> Master CPT Code (/codes/master-cpt/search).
- * Strictly prioritizes By.id and CSS selectors with explicit WebDriverWait + ExpectedConditions (zero Thread.sleep).
+ * Page Object for Search/Modify -> Billing Details -> Master CPT Code
+ * (/codes/master-cpt/search).
+ * Strictly prioritizes By.id and CSS selectors with explicit WebDriverWait +
+ * ExpectedConditions (zero Thread.sleep).
  */
 public class MasterCptSearchPage extends BaseClass {
 
@@ -55,7 +57,8 @@ public class MasterCptSearchPage extends BaseClass {
     private static final By CLEAR_BTN = By.xpath(
             "//main//button[@type='button' and contains(normalize-space(),'Clear')]");
 
-    // ---------- A-Z Alphabet Filter Bar, Dropdown, Table, Pagination & Feedback ----------
+    // ---------- A-Z Alphabet Filter Bar, Dropdown, Table, Pagination & Feedback
+    // ----------
     private static final By ALPHA_BUTTONS = By.cssSelector("main button.ant-btn-sm");
     private static final By OPEN_DROPDOWN = By.cssSelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
     private static final By TABLE_ELEMENT = By.cssSelector("main table");
@@ -366,7 +369,8 @@ public class MasterCptSearchPage extends BaseClass {
     }
 
     public String getCptCodePlaceholder() {
-        String v = wait.until(ExpectedConditions.visibilityOfElementLocated(CPT_CODE_INPUT)).getDomAttribute("placeholder");
+        String v = wait.until(ExpectedConditions.visibilityOfElementLocated(CPT_CODE_INPUT))
+                .getDomAttribute("placeholder");
         return v == null ? "" : v;
     }
 
@@ -376,7 +380,8 @@ public class MasterCptSearchPage extends BaseClass {
     }
 
     public String getPricePlaceholder() {
-        String v = wait.until(ExpectedConditions.visibilityOfElementLocated(PRICE_INPUT)).getDomAttribute("placeholder");
+        String v = wait.until(ExpectedConditions.visibilityOfElementLocated(PRICE_INPUT))
+                .getDomAttribute("placeholder");
         return v == null ? "" : v;
     }
 
@@ -386,7 +391,8 @@ public class MasterCptSearchPage extends BaseClass {
     }
 
     public String getDescriptionPlaceholder() {
-        String v = wait.until(ExpectedConditions.visibilityOfElementLocated(DESCRIPTION_INPUT)).getDomAttribute("placeholder");
+        String v = wait.until(ExpectedConditions.visibilityOfElementLocated(DESCRIPTION_INPUT))
+                .getDomAttribute("placeholder");
         return v == null ? "" : v;
     }
 
@@ -457,14 +463,16 @@ public class MasterCptSearchPage extends BaseClass {
         installSearchXhrHook();
         long beforeSeq = readSearchDoneSeq();
         By btnLocator = By.xpath(
-                "//main//button[contains(@class,'ant-btn-sm') and normalize-space()='" + letter.toUpperCase(Locale.ROOT) + "']");
+                "//main//button[contains(@class,'ant-btn-sm') and normalize-space()='" + letter.toUpperCase(Locale.ROOT)
+                        + "']");
         safeClick(btnLocator);
         waitForNetworkSettle(beforeSeq);
     }
 
     public boolean isAlphabetLetterActive(String letter) {
         By btnLocator = By.xpath(
-                "//main//button[contains(@class,'ant-btn-sm') and normalize-space()='" + letter.toUpperCase(Locale.ROOT) + "']");
+                "//main//button[contains(@class,'ant-btn-sm') and normalize-space()='" + letter.toUpperCase(Locale.ROOT)
+                        + "']");
         List<WebElement> btns = driver.findElements(btnLocator);
         if (btns.isEmpty()) {
             return false;
@@ -531,7 +539,8 @@ public class MasterCptSearchPage extends BaseClass {
                         String toDate = dates.size() >= 2 ? dates.get(1) : "";
 
                         boolean hasLink = !tds.get(0).findElements(By.cssSelector("button.ant-btn-link, a")).isEmpty();
-                        boolean hasEditIcon = !tds.get(4).findElements(By.cssSelector("button, [aria-label='edit']")).isEmpty();
+                        boolean hasEditIcon = !tds.get(4).findElements(By.cssSelector("button, [aria-label='edit']"))
+                                .isEmpty();
 
                         row.put("code", codeText);
                         row.put("description", descText);
@@ -633,7 +642,8 @@ public class MasterCptSearchPage extends BaseClass {
         if (rowIndex < 0 || rowIndex >= rows.size()) {
             throw new IllegalArgumentException("Invalid rowIndex " + rowIndex + " for row count " + rows.size());
         }
-        WebElement link = rows.get(rowIndex).findElement(By.cssSelector("td:nth-child(1) button.ant-btn-link, td:nth-child(1) a"));
+        WebElement link = rows.get(rowIndex)
+                .findElement(By.cssSelector("td:nth-child(1) button.ant-btn-link, td:nth-child(1) a"));
         safeClickElement(link);
         wait.until(ExpectedConditions.urlContains(MasterCptModifyPage.MODIFY_PATH));
     }
