@@ -1604,6 +1604,7 @@ public class TC042_ErIpInvoiceList_StepDefination extends BaseClass {
     public void verifyCreateCopayNegativeValidations() {
         copayPage.enterAmountPaid("");
         copayPage.clickSubmit();
+        copayPage.waitForSubmitToComplete();
         Check.isTrue(copayPage.isOnCreateCopayPage(), "Blank Amount Paid should not submit.");
         Check.isFalse(
                 copayPage.getFieldValidationErrors().isEmpty(),
