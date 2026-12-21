@@ -100,7 +100,11 @@ public class TC029_PracticeIcd10SearchModify_StepDefination extends BaseClass {
         resolveBaseUrl();
         if (getDriver() == null) {
             browserLaunch();
-            maximizeWindow();
+            if ("true".equalsIgnoreCase(System.getProperty("headless", "false"))) {
+                getDriver().manage().window().setSize(new org.openqa.selenium.Dimension(1920, 1080));
+            } else {
+                maximizeWindow();
+            }
             implicitlyWait(ConfigReader.getInt("wait.implicit"));
         }
         enterApplnUrl(baseUrl + "/login");
@@ -850,7 +854,11 @@ public class TC029_PracticeIcd10SearchModify_StepDefination extends BaseClass {
         modifyPage.waitForPageLoaded();
         Assert.assertFalse(modifyPage().hasHorizontalOverflow(),
                 "Horizontal overflow on Modify page at 1024x768.");
-        maximizeWindow();
+        if ("true".equalsIgnoreCase(System.getProperty("headless", "false"))) {
+            getDriver().manage().window().setSize(new org.openqa.selenium.Dimension(1920, 1080));
+        } else {
+            maximizeWindow();
+        }
     }
 
     @Then("Both Practice ICD-10 Search and Modify pages should render cleanly without overflow or errors")

@@ -74,6 +74,33 @@ public class ErIpAdvancePaymentPage extends BaseClass {
         wait.until(ExpectedConditions.visibilityOfElementLocated(AMOUNT_PAID_INPUT));
         wait.until(ExpectedConditions.visibilityOfElementLocated(SUBMIT_BTN));
         waitForLoadersToClear();
+        // Wait for async patient + lookup APIs to finish hydrating locked patient fields & Location
+        try {
+            wait.until(d -> {
+                try {
+                    List<WebElement> disabledInputs = d.findElements(DISABLED_PATIENT_INPUTS);
+                    boolean patientHydrated = disabledInputs.size() >= 3
+                            && !safeVal(disabledInputs.get(0)).isEmpty()
+                            && !safeVal(disabledInputs.get(1)).isEmpty()
+                            && !safeVal(disabledInputs.get(2)).isEmpty();
+                    if (!patientHydrated) {
+                        return false;
+                    }
+                    List<WebElement> locInputs = d.findElements(LOCATION_SELECT);
+                    if (locInputs.isEmpty()) {
+                        return false;
+                    }
+                    WebElement select = locInputs.get(0)
+                            .findElement(By.xpath("./ancestor::div[contains(@class,'ant-select')][1]"));
+                    List<WebElement> items = select.findElements(By.cssSelector(".ant-select-selection-item"));
+                    return !items.isEmpty() && !items.get(0).getText().trim().isEmpty();
+                } catch (StaleElementReferenceException e) {
+                    return false;
+                }
+            });
+        } catch (TimeoutException ignored) {
+            // Let downstream assertions report exact missing field cleanly
+        }
     }
 
     public boolean isOnCreateCopayPage() {

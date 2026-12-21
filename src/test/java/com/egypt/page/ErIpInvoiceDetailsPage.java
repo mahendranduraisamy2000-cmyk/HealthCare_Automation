@@ -202,8 +202,23 @@ public class ErIpInvoiceDetailsPage extends BaseClass {
         safeClickElement(hdr);
         wait.until(d -> isDiagnosisExpanded() != wasExpanded);
         if (isDiagnosisExpanded()) {
-            WebElement box = wait.until(ExpectedConditions.visibilityOfElementLocated(DIAGNOSIS_CONTENT));
-            return box.getText().trim();
+            try {
+                return wait.until(d -> {
+                    try {
+                        List<WebElement> boxes = d.findElements(DIAGNOSIS_CONTENT);
+                        if (boxes.isEmpty()) {
+                            return null;
+                        }
+                        String text = boxes.get(0).getText().trim();
+                        return text.isEmpty() ? null : text;
+                    } catch (StaleElementReferenceException e) {
+                        return null;
+                    }
+                });
+            } catch (TimeoutException ignored) {
+                List<WebElement> boxes = driver.findElements(DIAGNOSIS_CONTENT);
+                return boxes.isEmpty() ? "" : boxes.get(0).getText().trim();
+            }
         }
         return "";
     }

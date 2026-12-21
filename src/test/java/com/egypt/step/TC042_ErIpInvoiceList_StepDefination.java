@@ -76,7 +76,11 @@ public class TC042_ErIpInvoiceList_StepDefination extends BaseClass {
     private void loginAsOfficeManager() {
         if (getDriver() == null) {
             browserLaunch();
-            maximizeWindow();
+            if ("true".equalsIgnoreCase(System.getProperty("headless", "false"))) {
+                getDriver().manage().window().setSize(new org.openqa.selenium.Dimension(1920, 1080));
+            } else {
+                maximizeWindow();
+            }
             implicitlyWait(ConfigReader.getInt("wait.implicit"));
         }
         initPages();
@@ -1257,30 +1261,32 @@ public class TC042_ErIpInvoiceList_StepDefination extends BaseClass {
 
     @Then("Clicking Back and Cancel on ER IP Invoice Details should discard unsaved edits and return to list")
     public void verifyBackAndCancelDiscard() {
-        openCleanPendingInvoice();
-        captureAndAssertRowTotalRate(0);
-        String origPct = detailsPage.getTransactionRows().get(0).get("discountPct");
-        detailsPage.setRowDiscountPercent(0, "15");
-        detailsPage.clickBottomCancel();
-        listPage.waitForPageLoaded();
-        Check.isTrue(listPage.isOnListPage(), "Cancel did not navigate back to ER & IP Invoice List.");
+        synchronized (INVOICE_MUTATION_LOCK) {
+            openCleanPendingInvoice();
+            captureAndAssertRowTotalRate(0);
+            String origPct = detailsPage.getTransactionRows().get(0).get("discountPct");
+            detailsPage.setRowDiscountPercent(0, "15");
+            detailsPage.clickBottomCancel();
+            listPage.waitForPageLoaded();
+            Check.isTrue(listPage.isOnListPage(), "Cancel did not navigate back to ER & IP Invoice List.");
 
-        listPage.clickReset();
-        listPage.setAdmitFromDate("11/01/2024");
-        listPage.clickSearch();
-        Check.isTrue(
-                listPage.clickViewInvoiceByInvoiceId(activeInvoiceId),
-                "Could not reopen Invoice ID [" + activeInvoiceId + "].");
-        detailsPage.waitForPageLoaded();
-        Check.equalsObj(
-                detailsPage.getTransactionRows().get(0).get("discountPct"),
-                origPct,
-                "Unsaved Discount % was unexpectedly persisted after Cancel.");
+            listPage.clickReset();
+            listPage.setAdmitFromDate("11/01/2024");
+            listPage.clickSearch();
+            Check.isTrue(
+                    listPage.clickViewInvoiceByInvoiceId(activeInvoiceId),
+                    "Could not reopen Invoice ID [" + activeInvoiceId + "].");
+            detailsPage.waitForPageLoaded();
+            Check.equalsObj(
+                    detailsPage.getTransactionRows().get(0).get("discountPct"),
+                    origPct,
+                    "Unsaved Discount % was unexpectedly persisted after Cancel.");
 
-        detailsPage.setRowDiscountPercent(0, "12");
-        detailsPage.clickTopBack();
-        listPage.waitForPageLoaded();
-        Check.isTrue(listPage.isOnListPage(), "Top-right Back did not navigate back to ER & IP Invoice List.");
+            detailsPage.setRowDiscountPercent(0, "12");
+            detailsPage.clickTopBack();
+            listPage.waitForPageLoaded();
+            Check.isTrue(listPage.isOnListPage(), "Top-right Back did not navigate back to ER & IP Invoice List.");
+        }
     }
 
     // ==================== TC045 - TC049: Claim Authorization Modal ====================

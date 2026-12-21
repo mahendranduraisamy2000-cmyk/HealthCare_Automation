@@ -99,7 +99,11 @@ public class TC034_MasterIcdCodeSearchModify_StepDefination extends BaseClass {
         resolveBaseUrl();
         if (getDriver() == null) {
             browserLaunch();
-            maximizeWindow();
+            if ("true".equalsIgnoreCase(System.getProperty("headless", "false"))) {
+                getDriver().manage().window().setSize(new org.openqa.selenium.Dimension(1920, 1080));
+            } else {
+                maximizeWindow();
+            }
             implicitlyWait(ConfigReader.getInt("wait.implicit"));
         }
         enterApplnUrl(baseUrl + "/login");
@@ -1316,7 +1320,11 @@ public class TC034_MasterIcdCodeSearchModify_StepDefination extends BaseClass {
                         "Horizontal overflow detected on Modify Master ICD at " + vp[0] + "x" + vp[1]);
             }
         } finally {
-            maximizeWindow();
+            if ("true".equalsIgnoreCase(System.getProperty("headless", "false"))) {
+                getDriver().manage().window().setSize(new org.openqa.selenium.Dimension(1920, 1080));
+            } else {
+                maximizeWindow();
+            }
         }
     }
 }
