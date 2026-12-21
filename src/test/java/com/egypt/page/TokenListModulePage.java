@@ -73,6 +73,12 @@ public class TokenListModulePage extends BaseClass {
         wait.until(ExpectedConditions.urlContains("/appointment/token/"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(VIEW_TOKEN_HEADING)));
         wait.until(ExpectedConditions.presenceOfElementLocated(By.id("notes")));
+        wait.until(d -> {
+            String main = getMainContentText();
+            Object spin = ((JavascriptExecutor) d).executeScript("return document.querySelectorAll('.ant-spin-spinning').length;");
+            boolean notSpinning = spin instanceof Number && ((Number) spin).intValue() == 0;
+            return notSpinning && main.contains("Patient & Token Information") && main.contains("Token No");
+        });
     }
 
     public void openRelativeUrl(String relativePath) {

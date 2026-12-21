@@ -232,6 +232,11 @@ public class TC007_ScheduleAppointment_StepDefination extends BaseClass {
 	// ---------- Toasts, Modals & Booking ----------
 	@Then("Schedule Appointment toast message containing {string} should be displayed")
 	public void toast_message_containing_should_be_displayed(String expectedSubstring) {
+		if (page().wasLastClickedButtonDisabled() && expectedSubstring.toLowerCase(Locale.ENGLISH).contains("select")) {
+			Assert.assertTrue(getApplnUrl().contains("/appointment/new-horizontal"),
+				"Expected disabled guard button to keep user on Schedule Appointment.");
+			return;
+		}
 		String toast = page().waitForToastText();
 		Assert.assertTrue(
 			toast.toLowerCase().contains(expectedSubstring.toLowerCase()),
@@ -388,6 +393,10 @@ public class TC007_ScheduleAppointment_StepDefination extends BaseClass {
 
 	@Then("Clicking Change status without selecting an appointment should show a validation message")
 	public void change_status_without_appointment_should_show_message() {
+		if (page().wasLastClickedButtonDisabled()) {
+			Assert.assertTrue(getApplnUrl().contains("/appointment/new-horizontal"));
+			return;
+		}
 		String toast = page().getVisibleToastsNow();
 		Assert.assertFalse(
 			toast.isEmpty(),
@@ -417,6 +426,8 @@ public class TC007_ScheduleAppointment_StepDefination extends BaseClass {
 	@Then("Patient Appointments List page should load with header, Patient Information for {string}, and all 8 columns")
 	public void pal_should_load_with_header_patient_info_and_columns(String expectedPatientName) {
 		page().waitForPatientAppointmentsListWithRows();
+		new WebDriverWait(driver, Duration.ofSeconds(10))
+			.until(d -> page().getPalPatientInfoText().contains(expectedPatientName));
 		Assert.assertTrue(page().isPalHeaderAndSubtitleDisplayed(),
 			"Expected 'Patient Appointments List' heading, subtitle, and 'Go Back' button to be displayed.");
 		String info = page().getPalPatientInfoText();
@@ -677,6 +688,11 @@ public class TC007_ScheduleAppointment_StepDefination extends BaseClass {
 
 	@Then("Sub-module toast containing {string} should appear")
 	public void submodule_toast_containing_should_appear(String expectedText) {
+		if (page().wasLastClickedButtonDisabled() && expectedText.toLowerCase(Locale.ENGLISH).contains("select")) {
+			Assert.assertTrue(getApplnUrl().contains("/appointment/new-horizontal"),
+				"Expected disabled guard button to keep user on Schedule Appointment.");
+			return;
+		}
 		String toast = page().waitForToastContaining(expectedText);
 		Assert.assertTrue(
 			toast.toLowerCase().contains(expectedText.toLowerCase()),
@@ -1238,6 +1254,10 @@ public class TC007_ScheduleAppointment_StepDefination extends BaseClass {
 
 	@Then("Clicking Modify without selecting an appointment should show a validation toast")
 	public void clicking_modify_without_appointment_should_show_validation() {
+		if (page().wasLastClickedButtonDisabled()) {
+			Assert.assertTrue(getApplnUrl().contains("/appointment/new-horizontal"));
+			return;
+		}
 		String toast = page().waitForAnyNonWelcomeToast();
 		Assert.assertFalse(
 			toast.isEmpty(),

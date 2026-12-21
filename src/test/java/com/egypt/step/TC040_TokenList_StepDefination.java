@@ -251,6 +251,9 @@ public class TC040_TokenList_StepDefination extends BaseClass {
 
     @When("User enters Token List module notes {string}")
     public void user_enters_tl_notes(String noteText) {
+        if (getApplnUrl().matches(".*/appointment/token/\\d+.*")) {
+            waitUntil(10, d -> !page().getDropdownSelectedTextById("doid").isEmpty());
+        }
         capturedTokenNote = resolveFaker(noteText);
         page().enterNotes(capturedTokenNote);
     }
@@ -326,8 +329,12 @@ public class TC040_TokenList_StepDefination extends BaseClass {
     public void view_modify_token_should_open_with_details() {
         Assert.assertTrue(getApplnUrl().matches(".*/appointment/token/\\d+.*"),
             "Expected View/Modify Token URL /appointment/token/{id}, found: " + getApplnUrl());
-        Assert.assertTrue(page().getBreadcrumbText().contains("Appointment / Token List / Token #"),
-            "Expected View/Modify Token breadcrumb, found: " + page().getBreadcrumbText());
+        String breadcrumb = page().getBreadcrumbText();
+        Assert.assertTrue(
+            breadcrumb.contains("Appointment / Token List / View / Modify Token")
+                || breadcrumb.contains("Appointment / Token List / Token #"),
+            "Expected View/Modify Token breadcrumb, found: " + breadcrumb
+        );
         String main = page().getMainContentText();
         Assert.assertTrue(
             main.contains("Patient & Token Information")

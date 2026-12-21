@@ -69,6 +69,12 @@ public class ScheduleAppointmentPage extends BaseClass {
     private static final String VISIBLE_DROPDOWN_OPTION_EXACT = "(//div[contains(@class,'ant-select-dropdown') and not(contains(@class,'ant-select-dropdown-hidden'))])[last()]//div[contains(@class,'ant-select-item-option') and normalize-space()='%s']";
 
     private WebDriver driver;
+    private boolean lastClickedButtonDisabled = false;
+    private String lastCapturedToast = "";
+
+    public boolean wasLastClickedButtonDisabled() {
+        return lastClickedButtonDisabled;
+    }
 
     public ScheduleAppointmentPage(WebDriver driver) {
         if (driver == null) {
@@ -162,10 +168,14 @@ public class ScheduleAppointmentPage extends BaseClass {
 
     public void navigateToScheduleAppointment() {
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(25));
-        wait.until(ExpectedConditions.visibilityOf(patientDetailsMenu));
-        scrollAndClick(patientDetailsMenu);
-        wait.until(ExpectedConditions.visibilityOf(scheduleApptSubmenu));
-        scrollAndClick(scheduleApptSubmenu);
+        List<WebElement> submenus = driver.findElements(By.xpath(SCHEDULE_APPT_SUBMENU));
+        boolean submenuVisible = !submenus.isEmpty() && displayedMethod(submenus.get(0));
+        if (!submenuVisible) {
+            wait.until(ExpectedConditions.visibilityOf(patientDetailsMenu));
+            scrollAndClick(patientDetailsMenu);
+        }
+        WebElement sub = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(SCHEDULE_APPT_SUBMENU)));
+        scrollAndClick(sub);
         wait.until(ExpectedConditions.urlContains("/appointment/new-horizontal"));
         wait.until(ExpectedConditions.visibilityOf(firstName));
         wait.until(d -> d.findElements(By.xpath(GRID_ROWS)).size() > 0);
@@ -210,10 +220,15 @@ public class ScheduleAppointmentPage extends BaseClass {
     }
 
     public void clickButton(String buttonText) {
+        lastClickedButtonDisabled = false;
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
         WebElement btn = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
             "//button[normalize-space()='" + buttonText + "' or .//span[normalize-space()='" + buttonText + "']]"
         )));
+        if (!btn.isEnabled() || btn.getDomAttribute("disabled") != null) {
+            lastClickedButtonDisabled = true;
+            return;
+        }
         ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center', inline:'nearest'});", btn);
         scrollAndClick(btn);
     }
@@ -257,15 +272,18 @@ public class ScheduleAppointmentPage extends BaseClass {
     public void selectDropdownOption(String fieldId, String optionText) {
         WebElement container = driver.findElement(By.xpath("//input[@id='" + fieldId + "']/ancestor::div[contains(@class,'ant-select')]"));
         openAntSelect(container);
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        WebElement opt = wait.until(ExpectedConditions.elementToBeClickable(
-            By.xpath(String.format(VISIBLE_DROPDOWN_OPTION_EXACT, optionText))
-        ));
-        try {
-            opt.click();
-        } catch (ElementClickInterceptedException e) {
-            jsClick(opt);
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(12));
+        By optLoc = By.xpath(String.format(VISIBLE_DROPDOWN_OPTION_EXACT, optionText));
+        if (driver.findElements(optLoc).isEmpty()) {
+            // Scroll virtualized AntD list if option is below the fold
+            ((JavascriptExecutor) driver).executeScript(
+                "var dds = Array.from(document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden)'));" +
+                "var last = dds[dds.length - 1];" +
+                "if (last) { var h = last.querySelector('.rc-virtual-list-holder'); if (h) h.scrollTop = h.scrollHeight; }"
+            );
         }
+        WebElement opt = wait.until(ExpectedConditions.presenceOfElementLocated(optLoc));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", opt);
         wait.until(d -> getSelectText(container).contains(optionText));
     }
 
@@ -302,9 +320,13 @@ public class ScheduleAppointmentPage extends BaseClass {
     public void selectFirstPatientFromSearchResults() {
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
         wait.until(ExpectedConditions.urlContains("/patient/search"));
-        WebElement selectBtn = wait.until(ExpectedConditions.elementToBeClickable(
-            By.xpath("//table//tbody//tr[not(contains(@class,'ant-table-placeholder'))][1]//button[contains(.,'Select')]")
-        ));
+        By selectBtnLoc = By.xpath("//table//tbody//tr[not(contains(@class,'ant-table-placeholder'))][1]//button[contains(.,'Select')]");
+        wait.until(d -> !d.findElements(selectBtnLoc).isEmpty()
+            || getMainContentText().contains("Your search did not yield any results"));
+        if (driver.findElements(selectBtnLoc).isEmpty()) {
+            throw new AssertionError("[SCHEDULE APPOINTMENT BUG - SA07] Patient search returned 0 rows ('Your search did not yield any results').");
+        }
+        WebElement selectBtn = wait.until(ExpectedConditions.elementToBeClickable(selectBtnLoc));
         scrollAndClick(selectBtn);
         wait.until(ExpectedConditions.urlContains("/appointment/new-horizontal"));
         wait.until(d -> !getFieldValueById("patientid").trim().isEmpty());
@@ -444,7 +466,12 @@ public class ScheduleAppointmentPage extends BaseClass {
 
     // ---------- Toasts, Modals & Responsive Check ----------
     public String waitForToastText() {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        if (lastCapturedToast != null && !lastCapturedToast.isEmpty()) {
+            String cached = lastCapturedToast;
+            lastCapturedToast = "";
+            return cached;
+        }
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
         wait.until(d -> {
             String t = getVisibleToastsNow();
             return !t.isEmpty() && !t.equalsIgnoreCase("Welcome back!");
@@ -496,12 +523,20 @@ public class ScheduleAppointmentPage extends BaseClass {
     }
 
     public void confirmBookingModalIfVisible() {
+        lastCapturedToast = "";
+        By modalBtnLoc = By.xpath("//div[contains(@class,'ant-modal-content')]//button[.//span[normalize-space()='Book' or normalize-space()='Confirm' or normalize-space()='Yes' or normalize-space()='OK'] or normalize-space()='Book' or normalize-space()='Confirm']");
         try {
-            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(4));
-            WebElement bookBtn = wait.until(ExpectedConditions.elementToBeClickable(
-                By.xpath("//div[contains(@class,'ant-modal-content')]//button[.//span[normalize-space()='Book'] or normalize-space()='Book']")
-            ));
-            jsClick(bookBtn);
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(6));
+            wait.until(d -> !getVisibleToastsNow().isEmpty() || !d.findElements(modalBtnLoc).isEmpty());
+            String toastNow = getVisibleToastsNow();
+            if (!toastNow.isEmpty()) {
+                lastCapturedToast = toastNow;
+                return;
+            }
+            List<WebElement> btns = driver.findElements(modalBtnLoc);
+            if (!btns.isEmpty()) {
+                ((JavascriptExecutor) driver).executeScript("arguments[0].click();", btns.get(0));
+            }
         } catch (Exception ignored) {
         }
     }

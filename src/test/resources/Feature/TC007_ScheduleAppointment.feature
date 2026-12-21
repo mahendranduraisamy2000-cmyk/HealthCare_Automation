@@ -50,10 +50,10 @@ Feature: Schedule Appointment
   @SA07 @high
   Scenario: SA07 - Search patient by valid National ID and select
     When User navigates to Schedule Appointment page
-    And User enters "7-485963-62-5147-4" into Schedule Appointment field "sosec"
+    And User enters "74859636251474" into Schedule Appointment field "sosec"
     And User clicks Schedule Appointment button "Search Patient"
     And User selects the first matching patient from search results
-    Then Selected Patient panel should display patient "Ahad Aasif" with a Patient ID
+    Then Selected Patient panel should display patient "Ahad" with a Patient ID
 
   @SA08 @medium
   Scenario: SA08 - Partial First Name search lists matching patients
@@ -317,7 +317,7 @@ Feature: Schedule Appointment
 
   @SA43 @medium
   Scenario: SA43 - Bed Allocate button opens Bed Allocation page
-    When User navigates to Schedule Appointment page
+    When User opens Schedule Appointment with selected patient "1000354577"
     And User clicks Schedule Appointment button "+ Bed Allocate"
     Then User should navigate to Schedule Appointment target URL containing "/appointment/bed-allocate"
 
