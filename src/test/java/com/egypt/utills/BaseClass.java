@@ -29,6 +29,7 @@ import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.WrapsDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
@@ -223,11 +224,17 @@ public class BaseClass {
 						"--disable-extensions",
 						"--disable-notifications",
 						"--disable-popup-blocking",
+						"--disable-background-timer-throttling",
+						"--disable-renderer-backgrounding",
+						"--disable-backgrounding-occluded-windows",
 						"--remote-allow-origins=*");
 			}
 			setDriver(new ChromeDriver(options));
-			getDriver().manage().timeouts().pageLoadTimeout(Duration.ofSeconds(Math.max(60, ConfigReader.getInt("wait.pageload"))));
-			getDriver().manage().timeouts().scriptTimeout(Duration.ofSeconds(45));
+			int pageLoadSec = headless
+					? Math.max(90, ConfigReader.getInt("wait.pageload"))
+					: Math.max(60, ConfigReader.getInt("wait.pageload"));
+			getDriver().manage().timeouts().pageLoadTimeout(Duration.ofSeconds(pageLoadSec));
+			getDriver().manage().timeouts().scriptTimeout(Duration.ofSeconds(headless ? 60 : 45));
 			if (headless) {
 				getDriver().manage().window().setSize(new Dimension(1920, 1080));
 			}
@@ -238,9 +245,22 @@ public class BaseClass {
 					|| "true".equalsIgnoreCase(System.getenv("CI"));
 		}
 
-	//2. get Url
+	//2. get Url (retries once on transient CI/QA timeout or connection blip)
 		public static void enterApplnUrl(String url) {
-			getDriver().get(url);
+			try {
+				getDriver().get(url);
+			} catch (WebDriverException firstFailure) {
+				try {
+					((JavascriptExecutor) getDriver()).executeScript("window.stop();");
+				} catch (Exception ignored) {
+				}
+				try {
+					Thread.sleep(2000);
+				} catch (InterruptedException ie) {
+					Thread.currentThread().interrupt();
+				}
+				getDriver().get(url);
+			}
 		}
 
 		
