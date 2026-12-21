@@ -188,6 +188,7 @@ def build_full_matrix(team_lead, fallback, members):
             "feature_count": len(feats),
             "tags": "not @Guarded",
         })
+    include.sort(key=lambda job: (-job["feature_count"], job["owner"].lower()))
     return include
 
 
@@ -316,6 +317,87 @@ def compute_allure_summary(results_dir):
     return total, counts, "\n".join(lines)
 
 
+def filter_broken_rerun_file(results_dir, rerun_file):
+    """Filters Cucumber's rerun file in-place to keep ONLY Allure 'broken' scenarios
+    (timeouts / WebDriver / transient errors) and skip confirmed QA assertion failures."""
+    if not os.path.exists(rerun_file):
+        print("Smart Retry Filter: rerun file not found; nothing to filter.")
+        return 0, 0
+
+    latest_by_id = {}
+    for path in glob.glob(os.path.join(results_dir, "**", "*-result.json"), recursive=True):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except Exception:
+            continue
+        key = data.get("historyId") or data.get("uuid") or path
+        stop = data.get("stop") or 0
+        prev = latest_by_id.get(key)
+        if prev is None or stop >= (prev.get("stop") or 0):
+            latest_by_id[key] = data
+
+    broken_by_path = defaultdict(set)
+    broken_by_base = defaultdict(set)
+    broken_total = 0
+    for data in latest_by_id.values():
+        if (data.get("status") or "").lower() != "broken":
+            continue
+        broken_total += 1
+        full_name = (data.get("fullName") or "").replace("\\", "/").strip()
+        m = re.match(r"^(?:file:/*)?(.+?\.feature):(\d+)$", full_name)
+        if m:
+            fpath = m.group(1).lstrip("./")
+            line_no = m.group(2)
+            broken_by_path[fpath].add(line_no)
+            broken_by_base[os.path.basename(fpath)].add(line_no)
+
+    with open(rerun_file, encoding="utf-8", errors="replace") as fh:
+        raw_lines = [ln.strip() for ln in fh if ln.strip()]
+
+    filtered_lines = []
+    original_count = 0
+    kept_count = 0
+    for entry in raw_lines:
+        m = re.match(r"^((?:file:/*)?(.+?\.feature))((?::\d+)+)$", entry.replace("\\", "/"))
+        if not m:
+            # Keep unrecognized entries conservatively if any broken exist
+            if broken_total > 0:
+                filtered_lines.append(entry)
+                kept_count += 1
+            original_count += 1
+            continue
+        prefix_and_path = m.group(1)
+        clean_path = m.group(2).lstrip("./")
+        base_name = os.path.basename(clean_path)
+        line_nums = [ln for ln in m.group(3).split(":") if ln]
+        original_count += len(line_nums)
+        broken_lines = broken_by_path.get(clean_path) or broken_by_base.get(base_name) or set()
+        kept = [ln for ln in line_nums if ln in broken_lines]
+        if kept:
+            filtered_lines.append(f"{prefix_and_path}:" + ":".join(kept))
+            kept_count += len(kept)
+
+    # Safety guard: if Allure reported broken tests but none matched rerun line numbers, keep original
+    if broken_total > 0 and kept_count == 0 and raw_lines:
+        print(
+            f"Smart Retry Filter: Allure reported {broken_total} broken test(s) with no exact line match; "
+            f"keeping original {original_count} rerun scenario(s)."
+        )
+        return original_count, original_count
+
+    with open(rerun_file, "w", encoding="utf-8") as fh:
+        if filtered_lines:
+            fh.write("\n".join(filtered_lines) + "\n")
+
+    skipped = max(0, original_count - kept_count)
+    print(
+        f"Smart Retry Filter: {original_count} failed/broken -> {kept_count} broken scenario(s) selected for retry "
+        f"(skipped {skipped} confirmed assertion failure(s))."
+    )
+    return original_count, kept_count
+
+
 def write_github_output(pairs):
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:
@@ -347,6 +429,10 @@ def main():
     p_sum = sub.add_parser("summary")
     p_sum.add_argument("--results-dir", required=True)
     p_sum.add_argument("--report-file", default="allure-report/index.html")
+
+    p_flt = sub.add_parser("filter-broken")
+    p_flt.add_argument("--results-dir", required=True)
+    p_flt.add_argument("--rerun-file", required=True)
 
     args = parser.parse_args()
     team_lead, fallback, members = load_team_config()
@@ -408,6 +494,9 @@ def main():
             f"Summary: Total={total} | Passed={counts['passed']} | Failed={counts['failed']} "
             f"| Broken={counts['broken']} | Report={size_mb} MB"
         )
+
+    elif args.cmd == "filter-broken":
+        filter_broken_rerun_file(args.results_dir, args.rerun_file)
 
 
 if __name__ == "__main__":

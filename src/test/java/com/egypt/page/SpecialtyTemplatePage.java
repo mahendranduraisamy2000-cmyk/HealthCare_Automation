@@ -672,21 +672,42 @@ public class SpecialtyTemplatePage extends BaseClass {
 	// =========================================================================
 
 	public void searchInModal(String query) {
+		int rowsBefore = pageDriver.findElements(MODAL_TABLE_ROWS).size();
 		WebElement inp = wait15.until(ExpectedConditions.visibilityOfElementLocated(MODAL_SEARCH_INPUT));
 		inp.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE, query);
 		scrollAndClick(MODAL_SEARCH_BTN);
 		waitForAntSpinnersToDisappear();
+		String qLower = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
 		try {
-			waitWithSeconds(5).until(d -> !d.findElements(MODAL_TABLE_ROWS).isEmpty()
-					|| isVisible(By.cssSelector(".ant-modal-content .ant-empty")));
+			waitWithSeconds(10).until(d -> {
+				if (isVisible(By.cssSelector(".ant-modal-content .ant-empty"))) {
+					return true;
+				}
+				List<WebElement> rows = d.findElements(MODAL_TABLE_ROWS);
+				if (rows.isEmpty()) {
+					return false;
+				}
+				if (qLower.isEmpty()) {
+					return true;
+				}
+				return rows.size() != rowsBefore
+						|| getModalText().toLowerCase(Locale.ROOT).contains(qLower);
+			});
 		} catch (TimeoutException ignored) {
 		}
+		waitForAntSpinnersToDisappear();
 	}
 
 	public void resetModalSearch() {
 		scrollAndClick(MODAL_RESET_BTN);
 		waitForAntSpinnersToDisappear();
-		wait15.until(d -> !d.findElements(MODAL_TABLE_ROWS).isEmpty());
+		wait15.until(d -> {
+			List<WebElement> inputs = d.findElements(MODAL_SEARCH_INPUT);
+			String val = inputs.isEmpty() ? "" : inputs.get(0).getDomProperty("value");
+			boolean inputCleared = (val == null || val.trim().isEmpty());
+			return inputCleared && d.findElements(MODAL_TABLE_ROWS).size() >= 5;
+		});
+		waitForAntSpinnersToDisappear();
 	}
 
 	public void clickModalAlphabetFilter(String letterOrAll) {
@@ -1034,11 +1055,14 @@ public class SpecialtyTemplatePage extends BaseClass {
 					scrollElementToCenter(remBtn);
 					jsExec.executeScript("arguments[0].click();", remBtn);
 					try {
-						waitWithSeconds(5).until(d -> readVisibleToasts().toLowerCase().contains("removed")
-								|| isUnsavedBannerVisible());
+						waitWithSeconds(6).until(d -> readVisibleToasts().toLowerCase(Locale.ROOT).contains("removed"));
 					} catch (TimeoutException ignored) {
 					}
 					lastToast = readVisibleToasts();
+					try {
+						waitWithSeconds(3).until(d -> isUnsavedBannerVisible());
+					} catch (TimeoutException ignored) {
+					}
 					return true;
 				}
 			} catch (StaleElementReferenceException ignored) {

@@ -164,7 +164,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 5
       matrix: ${{ fromJson(needs.discover.outputs.matrix) }}
 
     steps:
@@ -195,11 +195,16 @@ jobs:
             -Dcucumber.filter.tags="${{ matrix.tags }}"
         continue-on-error: true
 
-      - name: Auto-Retry Failed Scenarios Once (CI/CD Stability)
+      - name: Auto-Retry Broken Scenarios Once (CI/CD Stability)
         if: always()
         run: |
           if [ -s target/failed_scenarios.txt ]; then
-            echo "Retrying failed scenarios once in sequential mode..."
+            python3 .github/scripts/discover_matrix.py filter-broken \
+              --results-dir target/allure-results \
+              --rerun-file target/failed_scenarios.txt
+          fi
+          if [ -s target/failed_scenarios.txt ]; then
+            echo "Retrying broken/timeout scenarios once in sequential mode..."
             cat target/failed_scenarios.txt
             mvn test-compile surefire:test \
               -Dtest=FailedTestRunner \
@@ -211,7 +216,7 @@ jobs:
               -Dwait.login=90 \
               -Dthread.count=1 || true
           else
-            echo "No failed scenarios to retry."
+            echo "No broken scenarios to retry (skipping confirmed assertion failures)."
           fi
 
       - name: Upload Raw Allure Results for Full Suite Merge
