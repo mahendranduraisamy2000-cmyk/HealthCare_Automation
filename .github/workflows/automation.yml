@@ -295,8 +295,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code (for helper script & team config)
+      - name: Checkout code (for helper script, team config & owner history)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download All Teammate Allure Results
         uses: actions/download-artifact@v4
@@ -318,7 +320,8 @@ jobs:
           allure generate merged-allure-results --clean --single-file -o allure-report
           python3 .github/scripts/discover_matrix.py summary \
             --results-dir merged-allure-results \
-            --report-file allure-report/index.html
+            --report-file allure-report/index.html \
+            --group-by-owner
 
       - name: Upload Full Suite Allure Report Artifact
         uses: actions/upload-artifact@v4
@@ -354,7 +357,7 @@ jobs:
             - Broken  : ${{ steps.summary.outputs.broken }}
             - Report  : index.html (${{ steps.summary.outputs.size_mb }} MB)
 
-            Per-Module Breakdown:
+            Team-Wise Module Breakdown:
             ${{ steps.summary.outputs.breakdown }}
 
             Note: Single-file Allure report (index.html) is attached automatically when under 22 MB, and ALWAYS downloadable from GitHub Actions Artifacts (allure-report-full-suite):

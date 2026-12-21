@@ -276,8 +276,9 @@ def build_diff_matrix(before_sha, head_sha, commit_msg, team_lead, fallback, mem
     return []
 
 
-def compute_allure_summary(results_dir):
-    """Deduplicates retries by historyId (latest stop wins) and summarizes counts + per-feature breakdown."""
+def compute_allure_summary(results_dir, members=None, group_by_owner=False):
+    """Deduplicates retries by historyId (latest stop wins) and summarizes counts + per-feature breakdown.
+    When group_by_owner=True, groups numbered modules under each teammate's name."""
     latest_by_id = {}
     for path in glob.glob(os.path.join(results_dir, "**", "*-result.json"), recursive=True):
         try:
@@ -293,6 +294,23 @@ def compute_allure_summary(results_dir):
 
     counts = {"passed": 0, "failed": 0, "broken": 0, "skipped": 0}
     by_feature = defaultdict(lambda: {"passed": 0, "failed": 0, "broken": 0, "skipped": 0})
+    by_owner = defaultdict(lambda: defaultdict(lambda: {"passed": 0, "failed": 0, "broken": 0, "skipped": 0}))
+    owner_cache = {}
+
+    def resolve_owner(full_name):
+        raw = (full_name or "").replace("\\", "/").strip()
+        m = re.match(r"^(?:file:/*)?(.+?\.feature)(?::\d+)?$", raw)
+        if not m:
+            return "SharedCore"
+        fpath = m.group(1).lstrip("./")
+        if fpath not in owner_cache:
+            if not os.path.exists(fpath):
+                # Fallback match by basename inside FEATURE_DIR
+                cand = os.path.join(FEATURE_DIR, os.path.basename(fpath)).replace("\\", "/")
+                if os.path.exists(cand):
+                    fpath = cand
+            owner_cache[fpath] = detect_feature_owner(fpath, members or {})
+        return owner_cache[fpath]
 
     for data in latest_by_id.values():
         status = (data.get("status") or "broken").lower()
@@ -305,14 +323,36 @@ def compute_allure_summary(results_dir):
                 feat_name = lbl["value"]
                 break
         by_feature[feat_name][status] += 1
+        if group_by_owner:
+            owner = resolve_owner(data.get("fullName"))
+            by_owner[owner][feat_name][status] += 1
 
     total = sum(counts.values())
     lines = []
-    for feat in sorted(by_feature.keys()):
+    if group_by_owner and by_owner:
+        for owner in sorted(by_owner.keys(), key=lambda o: (o == "SharedCore", o.lower())):
+            feats_map = by_owner[owner]
+            o_passed = sum(c["passed"] for c in feats_map.values())
+            o_failed = sum(c["failed"] for c in feats_map.values())
+            o_broken = sum(c["broken"] for c in feats_map.values())
+            o_total = sum(sum(c.values()) for c in feats_map.values())
+            lines.append(
+                f"{owner} ({len(feats_map)} Modules | {o_total} total: {o_passed} Passed, {o_failed} Failed, {o_broken} Broken):"
+            )
+            for idx, feat in enumerate(sorted(feats_map.keys(), key=str.lower), start=1):
+                c = feats_map[feat]
+                ft = sum(c.values())
+                lines.append(
+                    f"  {idx}. {feat}: {ft} total ({c['passed']} Passed, {c['failed']} Failed, {c['broken']} Broken)"
+                )
+            lines.append("")
+        return total, counts, "\n".join(lines).rstrip()
+
+    for idx, feat in enumerate(sorted(by_feature.keys(), key=str.lower), start=1):
         c = by_feature[feat]
         ft = sum(c.values())
         lines.append(
-            f"  - {feat}: {ft} total ({c['passed']} Passed, {c['failed']} Failed, {c['broken']} Broken)"
+            f"  {idx}. {feat}: {ft} total ({c['passed']} Passed, {c['failed']} Failed, {c['broken']} Broken)"
         )
     return total, counts, "\n".join(lines)
 
@@ -429,6 +469,7 @@ def main():
     p_sum = sub.add_parser("summary")
     p_sum.add_argument("--results-dir", required=True)
     p_sum.add_argument("--report-file", default="allure-report/index.html")
+    p_sum.add_argument("--group-by-owner", action="store_true")
 
     p_flt = sub.add_parser("filter-broken")
     p_flt.add_argument("--results-dir", required=True)
@@ -473,7 +514,9 @@ def main():
             print(f"  - {job['owner']} ({job['feature_count']} feature(s)) -> {job['email']} | tags={job['tags']}")
 
     elif args.cmd == "summary":
-        total, counts, breakdown = compute_allure_summary(args.results_dir)
+        total, counts, breakdown = compute_allure_summary(
+            args.results_dir, members=members, group_by_owner=args.group_by_owner
+        )
         size_mb = (
             round(os.path.getsize(args.report_file) / (1024 * 1024), 2)
             if os.path.exists(args.report_file)
