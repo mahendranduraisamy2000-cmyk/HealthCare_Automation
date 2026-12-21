@@ -1,10 +1,11 @@
 name: HealthCare Automation CI/CD
 
 on:
-  # 1. Daily 9:00 AM IST (03:30 UTC) — Full Suite (8 parallel teammate shards)
-  #    -> Individual module report to each teammate + Full merged report to Team Lead
+  # 1. Weekday Daily Run (Mon-Fri ONLY, NO Saturday/Sunday) at 06:47 AM IST (01:17 UTC)
+  #    Starts at off-peak minute (:17 avoids GitHub :00/:30 cron queue delays) so the full
+  #    suite finishes and delivers email reports right around 8:30 - 9:00 AM IST.
   schedule:
-    - cron: '30 3 * * *'
+    - cron: '17 1 * * 1-5'
 
   # 2. Push to Sub-Branch (HealthCare_QA / ci-test) -> Smart git diff (only changed module -> pusher email)
   # 3. Merge/Push to Main Branch (feature/healthcare-automation) -> Full Suite -> Report to ALL team members
@@ -72,7 +73,19 @@ jobs:
         run: |
           EVENT="${{ github.event_name }}"
           REF="${{ github.ref_name }}"
+          echo "skip_weekend=false" >> "$GITHUB_OUTPUT"
           if [ "$EVENT" = "schedule" ]; then
+            IST_DOW=$(TZ=Asia/Kolkata date +%u)
+            if [ "$IST_DOW" -ge 6 ]; then
+              echo "Skipping scheduled run on IST weekend (day=$IST_DOW)."
+              echo "skip_weekend=true" >> "$GITHUB_OUTPUT"
+              echo "mode=full" >> "$GITHUB_OUTPUT"
+              echo "send_individual_email=false" >> "$GITHUB_OUTPUT"
+              echo "send_merged_email=false" >> "$GITHUB_OUTPUT"
+              echo "recipient_group=none" >> "$GITHUB_OUTPUT"
+              echo "run_label=Skipped Weekend" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "mode=full" >> "$GITHUB_OUTPUT"
             echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
             echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
@@ -116,6 +129,13 @@ jobs:
         env:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
+          if [ "${{ steps.plan.outputs.skip_weekend }}" = "true" ]; then
+            echo "has_jobs=false" >> "$GITHUB_OUTPUT"
+            echo 'matrix={"include":[]}' >> "$GITHUB_OUTPUT"
+            echo "team_lead_email=" >> "$GITHUB_OUTPUT"
+            echo "all_team_emails=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           python3 .github/scripts/discover_matrix.py discover \
             --mode "${{ steps.plan.outputs.mode }}" \
             --before "${{ github.event.before }}" \
@@ -144,6 +164,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix: ${{ fromJson(needs.discover.outputs.matrix) }}
 
     steps:
@@ -164,9 +185,12 @@ jobs:
         run: |
           mvn clean test \
             -Dheadless=true \
-            -Dwait.explicit=30 \
-            -Dwait.module.timeout=30 \
-            -Dthread.count=2 \
+            -Dwait.explicit=45 \
+            -Dwait.fluent=45 \
+            -Dwait.module.timeout=45 \
+            -Dwait.pageload=90 \
+            -Dwait.login=90 \
+            -Dthread.count=1 \
             -Dcucumber.features="${{ matrix.features }}" \
             -Dcucumber.filter.tags="${{ matrix.tags }}"
         continue-on-error: true
@@ -180,8 +204,11 @@ jobs:
             mvn test-compile surefire:test \
               -Dtest=FailedTestRunner \
               -Dheadless=true \
-              -Dwait.explicit=30 \
-              -Dwait.module.timeout=30 \
+              -Dwait.explicit=45 \
+              -Dwait.fluent=45 \
+              -Dwait.module.timeout=45 \
+              -Dwait.pageload=90 \
+              -Dwait.login=90 \
               -Dthread.count=1 || true
           else
             echo "No failed scenarios to retry."

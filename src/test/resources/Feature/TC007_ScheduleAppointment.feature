@@ -1,4 +1,4 @@
-@ScheduleAppointment
+@ScheduleAppointment @Owner_Krishna
 Feature: Schedule Appointment
   As an authorized Office Manager
   I want to search patients, view provider schedules, manage appointments, and validate controls

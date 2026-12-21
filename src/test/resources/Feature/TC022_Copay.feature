@@ -67,7 +67,7 @@ Feature: Billing Details - Patient Pay / CoPay
   Scenario: Switching payment modes on Create Copay toggles mode-specific fields cleanly and clears stale values on reset or reopen
     When User navigates to Billing Details Patient Pay CoPay page
     And User searches and selects Copay patient ID "1000350462"
-    Then Switching Create Copay payment modes between Cash, Credit Card, and Check should toggle fields cleanly and leave no stale values after reset or reopen
+    Then Switching Create Copay payment modes between Cash, Credit Card, and Check for patient "1000350462" should toggle fields cleanly and leave no stale values after reset or reopen
 
   @CP029 @UI
   Scenario: Cancel and Reset on Create Copay isolate draft state when reopening the patient form
