@@ -56,17 +56,31 @@ def run_git(args):
         return ""
 
 
+def parse_email_list(raw):
+    if isinstance(raw, list):
+        parts = [str(item).strip() for item in raw]
+    else:
+        parts = [p.strip() for p in re.split(r"[,;]+", str(raw or ""))]
+    seen = []
+    for em in parts:
+        if is_valid_email(em) and em.lower() not in [x.lower() for x in seen]:
+            seen.append(em)
+    return seen
+
+
 def load_team_config():
     with open(TEAM_CONFIG, encoding="utf-8") as fh:
         cfg = json.load(fh)
-    team_lead = (cfg.get("teamLeadEmail") or "").strip()
-    fallback = (cfg.get("fallbackEmail") or team_lead).strip()
+    lead_list = parse_email_list(cfg.get("teamLeadEmail"))
+    team_lead = ",".join(lead_list)
+    fallback_list = parse_email_list(cfg.get("fallbackEmail"))
+    fallback = fallback_list[0] if fallback_list else (lead_list[0] if lead_list else "")
     members = cfg.get("members", {})
     return team_lead, fallback, members
 
 
 def is_valid_email(email):
-    return bool(email and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email.strip()))
+    return bool(email and re.match(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$", email.strip()))
 
 
 def member_email(name, members, fallback):
@@ -77,9 +91,12 @@ def member_email(name, members, fallback):
 
 def all_team_emails(team_lead, fallback, members):
     seen = []
-    for em in [team_lead, fallback] + [
-        (info.get("email") or "").strip() for info in members.values()
-    ]:
+    candidates = (
+        parse_email_list(team_lead)
+        + parse_email_list(fallback)
+        + [(info.get("email") or "").strip() for info in members.values()]
+    )
+    for em in candidates:
         if is_valid_email(em) and em.lower() not in [x.lower() for x in seen]:
             seen.append(em)
     return ",".join(seen)

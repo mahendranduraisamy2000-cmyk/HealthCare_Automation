@@ -1,6 +1,6 @@
 {
   "_comment": "One-time team email directory. Do NOT list modules here — modules are auto-discovered from src/test/resources/Feature/*.feature using @Owner_<Name> tags or Git author history.",
-  "teamLeadEmail": "m.sveeraraman@gmail.com",
+  "teamLeadEmail": "m.sveeraraman@gmail.com,senthil@geysersinc.com",
   "fallbackEmail": "mahendranduraisamy2000@gmail.com",
   "members": {
     "Mahendran": {
