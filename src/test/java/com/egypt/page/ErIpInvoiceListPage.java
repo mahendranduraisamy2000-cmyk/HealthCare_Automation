@@ -187,7 +187,15 @@ public class ErIpInvoiceListPage extends BaseClass {
         el.sendKeys(rawValue);
         el.sendKeys(Keys.TAB);
         closeAnyOpenPicker();
-        String val = el.getDomProperty("value");
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(3)).until(d -> {
+                String v = d.findElement(dateInputLocator).getDomProperty("value");
+                return v == null || !rawValue.equals(v.trim());
+            });
+        } catch (TimeoutException ignored) {
+            // If DatePicker genuinely retained the malformed text, return it so assertion fails
+        }
+        String val = driver.findElement(dateInputLocator).getDomProperty("value");
         return val == null ? "" : val;
     }
 
