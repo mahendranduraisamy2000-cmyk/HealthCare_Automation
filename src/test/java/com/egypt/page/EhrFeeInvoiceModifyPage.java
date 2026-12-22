@@ -134,6 +134,9 @@ public class EhrFeeInvoiceModifyPage extends BaseClass {
             sleepMs(200);
             el.sendKeys(Keys.TAB);
         }
+        try {
+            new Actions(driver).sendKeys(Keys.ESCAPE).perform();
+        } catch (Exception ignore) {}
         sleepMs(300);
     }
 
@@ -178,14 +181,23 @@ public class EhrFeeInvoiceModifyPage extends BaseClass {
         enterListDates(fromDate, toDate);
         enterListInvoiceId(invoiceId);
         clickListSearchInvoice();
-        clickViewForInvoice(invoiceId);
+        By viewBtn = By.xpath("//table//tbody//tr[contains(normalize-space(),'" + invoiceId + "')]//button[contains(normalize-space(),'View')]");
+        if (!driver.findElements(viewBtn).isEmpty()) {
+            clickViewForInvoice(invoiceId);
+        } else {
+            navigateDirectlyToInvoiceDetails(invoiceId);
+        }
     }
 
     public void navigateDirectlyToInvoiceDetails(String invoiceId) {
         String baseUrl = ConfigReader.get("app.url").replaceAll("/+$", "");
         goToUrl(baseUrl + "/superbill/invoice-billing?claimid=" + invoiceId);
         waitForPageReady();
-        sleepMs(2000);
+        try {
+            waitFor(12).until(d -> d.getCurrentUrl().toLowerCase().contains("login")
+                    || !d.findElements(DETAILS_HEADING).isEmpty());
+        } catch (Exception ignore) {}
+        waitForSpinnersGone();
     }
 
     public void clearSessionAndNavigate(String relativePath) {

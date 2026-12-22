@@ -19,7 +19,7 @@ Feature: EHR Fee List and Modify Invoice Details
     When user enters EHR Fee List From Date "02/12/2020" and To Date "12/17/2026"
     And user enters EHR Fee List Invoice Id "1000817528"
     And user clicks EHR Fee List Search Invoice button
-    Then EHR Fee List results should display Invoice "1000817528" for "	Hesham Abbas"
+    Then EHR Fee List results should display Invoice "1000817528" for "Hesham Abbas"
 
   @EFL003 @Positive @High
   Scenario: EFL003 - Search invoices by From Date, To Date, and Payment Status Not Paid
@@ -49,7 +49,7 @@ Feature: EHR Fee List and Modify Invoice Details
     And user enters EHR Fee List Invoice Id "1000817528"
     And user clicks EHR Fee List Search Invoice button
     And user clicks View button for EHR Fee Invoice "1000817528"
-    Then Invoice Details page should display Invoice "1000817528" for "12/17/2026" with EHR001 and 30.00 balance
+    Then Invoice Details page should display Invoice "1000817528" for "Hesham Abbas" with EHR001 and 30.00 balance
 
   @EFL007 @Negative @High
   Scenario: EFL007 - Search with non-existent Invoice Id shows empty table
@@ -84,7 +84,7 @@ Feature: EHR Fee List and Modify Invoice Details
   @EFL011 @Edge @High
   Scenario: EFL011 - Edge - Rapid Search Invoice clicks and XSS SQLi payload in Invoice Id
     Given user navigates to EHR Fee List page
-    When user enters EHR Fee List From Date "02/12/2020" and To Date ""
+    When user enters EHR Fee List From Date "02/12/2020" and To Date "${ehrFeeInvoice.toDate}"
     And user clicks EHR Fee List Search Invoice button rapidly 3 times
     And user enters EHR Fee List Invoice Id "<script>alert(1)</script>"
     And user clicks EHR Fee List Search Invoice button
@@ -97,9 +97,9 @@ Feature: EHR Fee List and Modify Invoice Details
     Then EHR Fee unauthorized access should redirect to Login page
 
   @EFL013 @Positive @Smoke @High
-  Scenario: EFL013 - Verify Invoice Details 1000817509 loads all pre-populated details for Hesham Abbas
+  Scenario: EFL013 - Verify Invoice Details 1000817528 loads all pre-populated details for Hesham Abbas
     Given user opens EHR Fee Invoice Details for "1000817528"
-    Then Invoice Details page should display Invoice "1000817528" for "1000817528" with EHR001 and 30.00 balance
+    Then Invoice Details page should display Invoice "1000817528" for "Hesham Abbas" with EHR001 and 30.00 balance
 
   @EFL014 @Positive @High
   Scenario: EFL014 - Verify all Financial Summary fields are disabled and read-only
@@ -190,9 +190,9 @@ Feature: EHR Fee List and Modify Invoice Details
     Then Invoice Details should prevent negative or out-of-range NET AMOUNT balance
 
   @EFL029 @Negative @High
-  Scenario: EFL029 - Security - Invalid Invoice ID URL and logged-out direct access to Invoice 1000817509
+  Scenario: EFL029 - Security - Invalid Invoice ID URL and logged-out direct access to Invoice 1000817528
     Given user opens EHR Fee Invoice Details for "1000817528"
-    When user accesses Invoice Details with invalid ID "1000817528" and then accesses "1000817528" after logout
+    When user accesses Invoice Details with invalid ID "${ehrFeeInvoice.invalidInvoiceId}" and then accesses "1000817528" after logout
     Then EHR Fee unauthorized access should redirect to Login page
 
   @EFL030 @Boundary @High
