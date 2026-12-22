@@ -1,11 +1,11 @@
 name: HealthCare Automation CI/CD
 
 on:
-  # 1. Weekday Daily Run (Mon-Fri ONLY, NO Saturday/Sunday) at 06:47 AM IST (01:17 UTC)
-  #    Starts at off-peak minute (:17 avoids GitHub :00/:30 cron queue delays) so the full
-  #    suite finishes and delivers email reports right around 8:30 - 9:00 AM IST.
+  # 1. Weekday Daily Run (Mon-Fri IST ONLY, NO Saturday/Sunday) at 20:17 UTC Sun-Thu (= 01:47 AM IST Mon-Fri)
+  #    Runs on HealthCare_QA (where teammates push daily). Early off-peak UTC slot absorbs GitHub
+  #    free-tier cron queue delays (up to 5-6h) so reports are ALWAYS ready by 9:00 AM IST.
   schedule:
-    - cron: '17 1 * * 1-5'
+    - cron: '17 20 * * 0-4'
 
   # 2. Push to Sub-Branch (HealthCare_QA / ci-test) -> Smart git diff (only changed module -> pusher email)
   # 3. Merge/Push to Main Branch (feature/healthcare-automation) -> Full Suite -> Report to ALL team members
@@ -55,6 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
+      target_ref: ${{ steps.plan.outputs.target_ref }}
       has_jobs: ${{ steps.discover.outputs.has_jobs }}
       matrix: ${{ steps.discover.outputs.matrix }}
       send_individual_email: ${{ steps.plan.outputs.send_individual_email }}
@@ -68,17 +69,31 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Determine CI/CD Mode & Notification Policy
+      - name: Determine CI/CD Mode, Target Branch & Notification Policy
         id: plan
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           EVENT="${{ github.event_name }}"
           REF="${{ github.ref_name }}"
           echo "skip_weekend=false" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "push" ] && echo "$COMMIT_MSG" | grep -qi '\[no-run\]'; then
+            echo "Skipping test execution due to [no-run] directive (workflow & cron still registered)."
+            echo "skip_weekend=true" >> "$GITHUB_OUTPUT"
+            echo "target_ref=$REF" >> "$GITHUB_OUTPUT"
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "send_individual_email=false" >> "$GITHUB_OUTPUT"
+            echo "send_merged_email=false" >> "$GITHUB_OUTPUT"
+            echo "recipient_group=none" >> "$GITHUB_OUTPUT"
+            echo "run_label=Config Sync Only" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$EVENT" = "schedule" ]; then
             IST_DOW=$(TZ=Asia/Kolkata date +%u)
             if [ "$IST_DOW" -ge 6 ]; then
               echo "Skipping scheduled run on IST weekend (day=$IST_DOW)."
               echo "skip_weekend=true" >> "$GITHUB_OUTPUT"
+              echo "target_ref=HealthCare_QA" >> "$GITHUB_OUTPUT"
               echo "mode=full" >> "$GITHUB_OUTPUT"
               echo "send_individual_email=false" >> "$GITHUB_OUTPUT"
               echo "send_merged_email=false" >> "$GITHUB_OUTPUT"
@@ -86,18 +101,27 @@ jobs:
               echo "run_label=Skipped Weekend" >> "$GITHUB_OUTPUT"
               exit 0
             fi
+            # Daily Mon-Fri regression ALWAYS runs latest code from HealthCare_QA (where team pushes daily)
+            echo "target_ref=HealthCare_QA" >> "$GITHUB_OUTPUT"
+            git fetch origin HealthCare_QA
+            git checkout -B HealthCare_QA origin/HealthCare_QA
             echo "mode=full" >> "$GITHUB_OUTPUT"
             echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
             echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
             echo "recipient_group=lead" >> "$GITHUB_OUTPUT"
-            echo "run_label=Daily 9AM IST Full Regression" >> "$GITHUB_OUTPUT"
+            echo "run_label=Daily 9AM IST Full Regression (HealthCare_QA)" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT" = "push" ] && [ "$REF" = "feature/healthcare-automation" ]; then
+            # Main branch merge -> run Full Suite on main & email Overall Report to ALL 9 members
+            echo "target_ref=feature/healthcare-automation" >> "$GITHUB_OUTPUT"
             echo "mode=full" >> "$GITHUB_OUTPUT"
             echo "send_individual_email=false" >> "$GITHUB_OUTPUT"
             echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
             echo "recipient_group=all" >> "$GITHUB_OUTPUT"
             echo "run_label=Main Branch Merge (feature/healthcare-automation)" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "target_ref=HealthCare_QA" >> "$GITHUB_OUTPUT"
+            git fetch origin HealthCare_QA
+            git checkout -B HealthCare_QA origin/HealthCare_QA
             echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
             if [ "${{ inputs.mode }}" = "teammate" ]; then
               echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
@@ -108,15 +132,16 @@ jobs:
               echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
               echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
               echo "recipient_group=lead" >> "$GITHUB_OUTPUT"
-              echo "run_label=On-Demand Full Team Regression" >> "$GITHUB_OUTPUT"
+              echo "run_label=On-Demand Full Team Regression (HealthCare_QA)" >> "$GITHUB_OUTPUT"
             else
               echo "send_individual_email=false" >> "$GITHUB_OUTPUT"
               echo "send_merged_email=true" >> "$GITHUB_OUTPUT"
               echo "recipient_group=lead" >> "$GITHUB_OUTPUT"
-              echo "run_label=On-Demand Custom Tags" >> "$GITHUB_OUTPUT"
+              echo "run_label=On-Demand Custom Tags (HealthCare_QA)" >> "$GITHUB_OUTPUT"
             fi
           else
             # Sub-branch push (HealthCare_QA / ci-test) -> run ONLY changed module(s) & email pusher
+            echo "target_ref=$REF" >> "$GITHUB_OUTPUT"
             echo "mode=diff" >> "$GITHUB_OUTPUT"
             echo "send_individual_email=true" >> "$GITHUB_OUTPUT"
             echo "send_merged_email=false" >> "$GITHUB_OUTPUT"
@@ -168,8 +193,10 @@ jobs:
       matrix: ${{ fromJson(needs.discover.outputs.matrix) }}
 
     steps:
-      - name: Checkout code
+      - name: Checkout code (${{ needs.discover.outputs.target_ref }})
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.discover.outputs.target_ref }}
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -270,7 +297,7 @@ jobs:
             Hi ${{ matrix.owner }},
 
             Trigger : ${{ needs.discover.outputs.run_label }}
-            Branch  : ${{ github.ref_name }}
+            Branch  : ${{ needs.discover.outputs.target_ref }}
 
             Your Module Execution Summary:
             - Total   : ${{ steps.summary.outputs.total }}
@@ -295,9 +322,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code (for helper script, team config & owner history)
+      - name: Checkout code (${{ needs.discover.outputs.target_ref }} - for helper script, team config & owner history)
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.discover.outputs.target_ref }}
           fetch-depth: 0
 
       - name: Download All Teammate Allure Results
@@ -347,7 +375,7 @@ jobs:
             Full HealthCare Automation execution completed.
 
             Trigger : ${{ needs.discover.outputs.run_label }}
-            Branch  : ${{ github.ref_name }}
+            Branch  : ${{ needs.discover.outputs.target_ref }}
             Commit  : ${{ github.sha }}
 
             Overall Execution Summary:

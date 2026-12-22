@@ -181,17 +181,101 @@ public class PhysicianPage extends BaseClass {
         elementClick(physicianMenu);
     }
 
-    /** Practice Details > Physician opens the Create Physician page; falls back to the direct URL. */
+    private static final By PRACTICE_DETAILS_MENU = By.xpath(
+            "//span[contains(@class,'sidebar-label') and normalize-space()='Practice Details']");
+    private static final By BACK_TO_SEARCH_BTN = By.xpath(
+            "//button[contains(normalize-space(),'Back to Search') or contains(normalize-space(),'Search Physician')]");
+    private static final By ADD_NEW_PHYSICIAN_BTN = By.xpath(
+            "//button[contains(normalize-space(),'Add New Physician') or contains(normalize-space(),'Create Physician') or contains(normalize-space(),'Create New Physician') or contains(normalize-space(),'Create Another')]");
+
+    private void navigateToPhysicianViaSidebar() {
+        List<WebElement> subItems = driver.findElements(By.xpath(PHYSICIAN_MENU));
+        boolean subVisible = subItems.stream().anyMatch(BaseClass::displayedMethod);
+        if (!subVisible) {
+            List<WebElement> practiceMenus = driver.findElements(PRACTICE_DETAILS_MENU);
+            if (!practiceMenus.isEmpty()) {
+                safeClick(practiceMenus.get(0));
+            }
+        }
+        try {
+            WebElement menu = new WebDriverWait(driver, Duration.ofSeconds(10))
+                    .until(ExpectedConditions.visibilityOfElementLocated(By.xpath(PHYSICIAN_MENU)));
+            safeClick(menu);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Practice Details > Physician opens the Create Physician page via SPA navigation (avoids deep-link spinner hangs). */
     public void openCreatePage() {
         if (!isVisible(CREATE_HEADER)) {
-            goToUrl(baseUrl() + "/physician/create");
+            List<WebElement> addBtns = driver.findElements(ADD_NEW_PHYSICIAN_BTN);
+            boolean clickedAdd = false;
+            for (WebElement btn : addBtns) {
+                if (displayedMethod(btn) && enabledMethod(btn)) {
+                    safeClick(btn);
+                    clickedAdd = true;
+                    break;
+                }
+            }
+            if (!clickedAdd) {
+                navigateToPhysicianViaSidebar();
+            }
+            try {
+                new WebDriverWait(driver, Duration.ofSeconds(12))
+                        .until(ExpectedConditions.or(
+                                ExpectedConditions.visibilityOfElementLocated(By.xpath(CREATE_HEADER)),
+                                ExpectedConditions.visibilityOfElementLocated(ADD_NEW_PHYSICIAN_BTN)));
+                if (!isVisible(CREATE_HEADER)) {
+                    for (WebElement btn : driver.findElements(ADD_NEW_PHYSICIAN_BTN)) {
+                        if (displayedMethod(btn) && enabledMethod(btn)) {
+                            safeClick(btn);
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            if (!isVisible(CREATE_HEADER)) {
+                goToUrl(baseUrl() + "/physician/create");
+            }
         }
         waitFor(CREATE_HEADER);
         webdriverWait(explicitWait(), submitBtn);
     }
 
     public void openSearchPage() {
-        goToUrl(baseUrl() + "/physician/search");
+        if (!isVisible(SEARCH_BTN)) {
+            List<WebElement> backBtns = driver.findElements(BACK_TO_SEARCH_BTN);
+            boolean clickedBack = false;
+            for (WebElement btn : backBtns) {
+                if (displayedMethod(btn) && enabledMethod(btn)) {
+                    safeClick(btn);
+                    clickedBack = true;
+                    break;
+                }
+            }
+            if (!clickedBack) {
+                navigateToPhysicianViaSidebar();
+                try {
+                    new WebDriverWait(driver, Duration.ofSeconds(12))
+                            .until(ExpectedConditions.or(
+                                    ExpectedConditions.visibilityOfElementLocated(By.xpath(SEARCH_BTN)),
+                                    ExpectedConditions.visibilityOfElementLocated(BACK_TO_SEARCH_BTN)));
+                    if (!isVisible(SEARCH_BTN)) {
+                        for (WebElement btn : driver.findElements(BACK_TO_SEARCH_BTN)) {
+                            if (displayedMethod(btn) && enabledMethod(btn)) {
+                                safeClick(btn);
+                                break;
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            if (!isVisible(SEARCH_BTN)) {
+                goToUrl(baseUrl() + "/physician/search");
+            }
+        }
         waitFor(SEARCH_BTN);
     }
 
