@@ -14,7 +14,7 @@ import org.testng.Assert;
 import org.testng.asserts.SoftAssert;
 
 import com.egypt.page.AuthReferralPage;
-import com.egypt.page.SearchAuthorizationPage;
+import com.egypt.page.ModifySearchAuthorizationPage;
 import com.egypt.utills.BaseClass;
 import com.egypt.utills.TestDataGenerator;
 
@@ -1118,7 +1118,7 @@ public class TC043_AuthReferral_StepDefination extends BaseClass {
     // @AR039 Status: Blocked / Route Not Found in UI (404 on /authorization/search for Office Manager).
     @Then("Newly created Auth Referral for patient {string} should appear in Search Authorization results")
     public void newly_created_auth_referral_should_appear_in_search_authorization(String patientId) {
-        SearchAuthorizationPage searchAuthPage = new SearchAuthorizationPage(activeDriver());
+        ModifySearchAuthorizationPage searchAuthPage = new ModifySearchAuthorizationPage(activeDriver());
         searchAuthPage.navigateToSearchAuthorizationPage();
         Assert.assertTrue(searchAuthPage.isSearchAuthorizationPageDisplayed(),
                 "Search Authorization page did not load for @AR039 verification.");

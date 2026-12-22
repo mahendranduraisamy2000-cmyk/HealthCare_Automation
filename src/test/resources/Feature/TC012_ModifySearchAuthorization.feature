@@ -1,5 +1,5 @@
-@SearchAuthorization
-Feature: Search Authorization
+@ModifySearchAuthorization
+Feature: Modify Search Authorization
   As an authorized healthcare office manager
   I want to search active patient insurance authorizations
   So that I can quickly look up valid authorization records accurately and safely
@@ -7,13 +7,13 @@ Feature: Search Authorization
   Background:
     Given user launches the application
     And user logs in with valid credentials
-    And user navigates to the Search Authorization page
+    And user navigates to the Modify Search Authorization page
 
   @SAU001 @Positive @Smoke @High
-  Scenario: Verify Search Authorization page UI layout, headers, and default state
-    Then Search Authorization page should be displayed
-    And all Search Authorization fields and table headers should be visible
-    And Search Authorization Order by dropdown should default to "Patient Id"
+  Scenario: Verify Modify Search Authorization page UI layout, headers, and default state
+    Then Modify Search Authorization page should be displayed
+    And all Modify Search Authorization fields and table headers should be visible
+    And Modify Search Authorization Order by dropdown should default to "Patient Id"
 
   @SAU002 @Positive @Smoke @High
   Scenario: Search authorization using exact valid Patient ID
@@ -60,9 +60,9 @@ Feature: Search Authorization
     Then multiple authorization records should be displayed without duplicates
 
   @SAU008 @Positive @Medium
-  Scenario: Verify Go Back button navigates away from Search Authorization page
+  Scenario: Verify Go Back button navigates away from Modify Search Authorization page
     When user clicks authorization Go Back button
-    Then user should be navigated away from Search Authorization page
+    Then user should be navigated away from Modify Search Authorization page
 
   @SAU009 @Negative @High
   Scenario: Search authorization with non-existent Patient ID

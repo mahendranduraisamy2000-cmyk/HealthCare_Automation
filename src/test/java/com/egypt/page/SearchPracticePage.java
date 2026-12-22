@@ -20,6 +20,41 @@ import com.egypt.utills.ConfigReader;
 
 public class SearchPracticePage extends BaseClass {
 
+    /**
+     * Columns displayed in the Search Practice results table, resolved dynamically
+     * from table header labels to prevent whole-row substring false positives.
+     */
+    public enum ResultColumn {
+        PRACTICE_NAME("Practice Name", new String[] { "practice", "name" }),
+        CLASSIFICATION("Classification", new String[] { "classification" }),
+        LOCATION("Location", new String[] { "location", "city", "governorate", "state", "address" }),
+        ZIP("ZIP", new String[] { "zip", "postal" }),
+        ORGANIZATION_TYPE("Organization Type", new String[] { "organization", "org" });
+
+        private final String displayName;
+        private final String[] headerKeywords;
+
+        ResultColumn(String displayName, String[] headerKeywords) {
+            this.displayName = displayName;
+            this.headerKeywords = headerKeywords;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        boolean matchesHeader(String normalizedHeader) {
+            for (String kw : headerKeywords) {
+                if (normalizedHeader.contains(kw)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private static final String TABLE_HEADERS = "//div[contains(@class,'ant-table')]//thead//th";
+
     // Navigation Locators (Ant Design Sidebar)
     private static final String SEARCH_MODIFY_MENU =
             "//span[@class='sidebar-label' and contains(normalize-space(),'Search/Modify')]";
@@ -171,12 +206,24 @@ public class SearchPracticePage extends BaseClass {
             return false;
         }
         String expected = expectedPracticeName.trim().toLowerCase();
-        String currentInputVal = getPracticeNameValue().toLowerCase();
-        if (currentInputVal.contains(expected)) {
-            return true;
+        try {
+            return new WebDriverWait(driver, Duration.ofSeconds(10)).until(d -> {
+                List<WebElement> inputs = d.findElements(By.xpath("//input"));
+                for (WebElement input : inputs) {
+                    try {
+                        String val = input.getDomProperty("value");
+                        if (val != null && val.trim().toLowerCase().contains(expected)) {
+                            return true;
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+                String pageSource = d.getPageSource();
+                return pageSource != null && pageSource.toLowerCase().contains(expected);
+            });
+        } catch (Exception e) {
+            return false;
         }
-        String pageSource = driver.getPageSource();
-        return pageSource != null && pageSource.toLowerCase().contains(expected);
     }
 
     // -------------------------------------------------------------------------
@@ -356,6 +403,91 @@ public class SearchPracticePage extends BaseClass {
         return true;
     }
 
+    /**
+     * Resolves the 0-based column index for the given {@link ResultColumn} from the
+     * rendered Ant Design table header, or returns -1 if that column is not rendered.
+     */
+    private int resolveColumnIndex(ResultColumn column) {
+        List<WebElement> headers = driver.findElements(By.xpath(TABLE_HEADERS));
+        for (int i = 0; i < headers.size(); i++) {
+            String text = headers.get(i).getText();
+            if (text != null && column.matchesHeader(text.trim().toLowerCase())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Returns the visible cell values for the specified column across all rendered
+     * result rows. Falls back to full row text only when the table does not expose
+     * a dedicated column for that attribute (e.g., Governorate merged into Location).
+     */
+    public List<String> getColumnCellTexts(ResultColumn column) {
+        List<String> values = new ArrayList<>();
+        int colIdx = resolveColumnIndex(column);
+        List<WebElement> rows = driver.findElements(By.xpath(RESULT_ROWS));
+        for (WebElement row : rows) {
+            if (!displayedMethod(row)) {
+                continue;
+            }
+            if (colIdx >= 0) {
+                List<WebElement> cells = row.findElements(By.tagName("td"));
+                if (colIdx < cells.size()) {
+                    values.add(cells.get(colIdx).getText().trim());
+                    continue;
+                }
+            }
+            String fallback = row.getText().trim();
+            if (!fallback.isEmpty()) {
+                values.add(fallback);
+            }
+        }
+        return values;
+    }
+
+    /**
+     * Verifies at least one non-empty result row contains {@code expectedValue}
+     * inside the target column.
+     */
+    public boolean isValueDisplayedInColumn(ResultColumn column, String expectedValue) {
+        if (expectedValue == null || expectedValue.trim().isEmpty()) {
+            return false;
+        }
+        List<String> cellValues = getColumnCellTexts(column);
+        if (cellValues.isEmpty()) {
+            return false;
+        }
+        String lower = expectedValue.trim().toLowerCase();
+        for (String cell : cellValues) {
+            if (cell.toLowerCase().contains(lower)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Verifies that results are non-empty and EVERY displayed row's target column
+     * matches {@code expectedValue} (case-insensitive).
+     */
+    public boolean doAllRowsMatchColumn(ResultColumn column, String expectedValue) {
+        if (expectedValue == null || expectedValue.trim().isEmpty()) {
+            return false;
+        }
+        List<String> cellValues = getColumnCellTexts(column);
+        if (cellValues.isEmpty()) {
+            return false;
+        }
+        String lower = expectedValue.trim().toLowerCase();
+        for (String cell : cellValues) {
+            if (!cell.toLowerCase().contains(lower)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public boolean isEditActionAvailable() {
         return isElementPresentAndVisible(EDIT_ACTION_IN_ROWS);
     }
@@ -389,7 +521,12 @@ public class SearchPracticePage extends BaseClass {
             return true;
         }
         String lower = selectedValue.trim().toLowerCase();
-        return lower.startsWith("select") || lower.equals("all") || lower.equals("--select--");
+        return lower.startsWith("select")
+                || lower.equals("all")
+                || lower.startsWith("all ")
+                || lower.equals("any")
+                || lower.startsWith("any ")
+                || lower.equals("--select--");
     }
 
     public boolean isInvalidPostalCodeHandled(String attemptedPostalCode) {

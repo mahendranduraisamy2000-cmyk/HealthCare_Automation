@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.testng.Assert;
 
-import com.egypt.page.SearchAuthorizationPage;
+import com.egypt.page.ModifySearchAuthorizationPage;
 import com.egypt.utills.BaseClass;
 import com.egypt.utills.ConfigReader;
 
@@ -12,17 +12,17 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
-public class TC012_SearchAuthorization_StepDefination extends BaseClass {
+public class TC012_ModifySearchAuthorization_StepDefination extends BaseClass {
 
-    private SearchAuthorizationPage searchAuthPage;
+    private ModifySearchAuthorizationPage searchAuthPage;
 
     private String enteredPatientId;
     private String enteredNationalId;
     private String enteredFirstName;
 
-    private SearchAuthorizationPage getPage() {
+    private ModifySearchAuthorizationPage getPage() {
         if (searchAuthPage == null) {
-            searchAuthPage = new SearchAuthorizationPage(driver);
+            searchAuthPage = new ModifySearchAuthorizationPage(driver);
         }
         return searchAuthPage;
     }
@@ -33,9 +33,9 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
     //  are reused from TC003_SearchPatient_StepDefination)
     // -------------------------------------------------------------------------
 
-    @Given("user navigates to the Search Authorization page")
-    public void user_navigates_to_the_search_authorization_page() {
-        searchAuthPage = new SearchAuthorizationPage(driver);
+    @Given("user navigates to the Modify Search Authorization page")
+    public void user_navigates_to_the_modify_search_authorization_page() {
+        searchAuthPage = new ModifySearchAuthorizationPage(driver);
         searchAuthPage.navigateToSearchAuthorizationPage();
     }
 
@@ -106,20 +106,20 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
     // Positive Verification Steps
     // -------------------------------------------------------------------------
 
-    @Then("Search Authorization page should be displayed")
-    public void search_authorization_page_should_be_displayed() {
+    @Then("Modify Search Authorization page should be displayed")
+    public void modify_search_authorization_page_should_be_displayed() {
         Assert.assertTrue(getPage().isSearchAuthorizationPageDisplayed(),
-                "Search Authorization page is not displayed at /authorization/search");
+                "Modify Search Authorization page is not displayed at /authorization/search");
     }
 
-    @Then("all Search Authorization fields and table headers should be visible")
-    public void all_search_authorization_fields_and_table_headers_should_be_visible() {
+    @Then("all Modify Search Authorization fields and table headers should be visible")
+    public void all_modify_search_authorization_fields_and_table_headers_should_be_visible() {
         Assert.assertTrue(getPage().areAllFieldsAndHeadersVisible(),
-                "Not all Search Authorization form controls and expected table headers are visible");
+                "Not all Modify Search Authorization form controls and expected table headers are visible");
     }
 
-    @Then("Search Authorization Order by dropdown should default to {string}")
-    public void search_authorization_order_by_dropdown_should_default_to(String expectedDefault) {
+    @Then("Modify Search Authorization Order by dropdown should default to {string}")
+    public void modify_search_authorization_order_by_dropdown_should_default_to(String expectedDefault) {
         Assert.assertEquals(getPage().getSelectedOrderBy(), expectedDefault,
                 "Order by dropdown did not default to expected option");
     }
@@ -127,16 +127,16 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
     @Then("matching authorization for {string} with Auth No {string} and Auth ID {string} should be displayed")
     public void matching_authorization_with_auth_details_should_be_displayed(
             String fullName, String authNo, String authId) {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         String name = ConfigReader.resolve(fullName);
         String no = ConfigReader.resolve(authNo);
         String id = ConfigReader.resolve(authId);
         Assert.assertTrue(page.isMatchingTextInResults(name),
-                "Expected patient '" + name + "' in Search Authorization results");
+                "Expected patient '" + name + "' in Modify Search Authorization results");
         Assert.assertTrue(page.isMatchingTextInResults(no),
-                "Expected Auth No '" + no + "' in Search Authorization results");
+                "Expected Auth No '" + no + "' in Modify Search Authorization results");
         Assert.assertTrue(page.isMatchingTextInResults(id),
-                "Expected Authorization ID '" + id + "' in Search Authorization results");
+                "Expected Authorization ID '" + id + "' in Modify Search Authorization results");
     }
 
     @Then("matching authorization for {string} should be displayed")
@@ -155,15 +155,15 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
 
     @Then("authorization search results should be displayed cleanly")
     public void authorization_search_results_should_be_displayed_cleanly() {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         Assert.assertTrue(page.hasNoServerError(), "Unexpected server error during authorization search");
         Assert.assertTrue(page.hasResults(), "Expected active authorization records to be displayed");
     }
 
-    @Then("all Search Authorization fields should be cleared")
-    public void all_search_authorization_fields_should_be_cleared() {
+    @Then("all Modify Search Authorization fields should be cleared")
+    public void all_modify_search_authorization_fields_should_be_cleared() {
         Assert.assertTrue(getPage().areAllFieldsCleared(),
-                "Expected all Search Authorization inputs to be empty and Order by reset to 'Patient Id'");
+                "Expected all Modify Search Authorization inputs to be empty and Order by reset to 'Patient Id'");
     }
 
     @Then("only authorization records for Patient ID {string} should be displayed")
@@ -175,7 +175,7 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
 
     @Then("multiple authorization records should be displayed without duplicates")
     public void multiple_authorization_records_should_be_displayed_without_duplicates() {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         List<String> rows = page.getResultRowTexts();
         Assert.assertTrue(rows.size() >= 2,
                 "Expected multiple active authorization rows for patient, found: " + rows.size());
@@ -183,8 +183,8 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
                 "Duplicate authorization records were displayed");
     }
 
-    @Then("user should be navigated away from Search Authorization page")
-    public void user_should_be_navigated_away_from_search_authorization_page() {
+    @Then("user should be navigated away from Modify Search Authorization page")
+    public void user_should_be_navigated_away_from_modify_search_authorization_page() {
         String currentUrl = getApplnUrl();
         Assert.assertFalse(currentUrl != null && currentUrl.toLowerCase().contains("/authorization/search"),
                 "Expected Go Back to leave /authorization/search, but stayed at: " + currentUrl);
@@ -196,7 +196,7 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
 
     @Then("no authorization records should be displayed with empty state message")
     public void no_authorization_records_should_be_displayed_with_empty_state_message() {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         Assert.assertTrue(page.hasNoServerError(), "Unexpected server error for negative authorization search");
         Assert.assertFalse(page.hasResults(), "Expected zero authorization rows for non-matching criteria");
         Assert.assertTrue(page.isEmptyStateMessageDisplayed(),
@@ -205,7 +205,7 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
 
     @Then("invalid authorization National ID should be rejected or show no results")
     public void invalid_authorization_national_id_should_be_rejected_or_show_no_results() {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         Assert.assertTrue(page.hasNoServerError(), "Server error on invalid National ID");
         Assert.assertFalse(page.hasResults(), "Expected zero records for invalid National ID");
         boolean rejected = page.isValidationMessageDisplayed()
@@ -216,7 +216,7 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
 
     @Then("invalid authorization input should be rejected or return no records")
     public void invalid_authorization_input_should_be_rejected_or_return_no_records() {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         Assert.assertTrue(page.hasNoServerError(), "Server error on invalid input");
         boolean rejected = !page.hasResults()
                 || page.isValidationMessageDisplayed()
@@ -228,17 +228,17 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
 
     @Then("authorization search should handle malicious input safely with no records")
     public void authorization_search_should_handle_malicious_input_safely_with_no_records() {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         Assert.assertTrue(page.hasNoServerError(), "Malicious payload caused a server error");
         Assert.assertFalse(page.hasResults(), "Malicious payload must not return unauthorized records");
     }
 
     @Then("authorization boundary input should be handled safely without server error")
     public void authorization_boundary_input_should_be_handled_safely_without_server_error() {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         Assert.assertTrue(page.hasNoServerError(), "Boundary input caused a server error");
         Assert.assertTrue(page.isSearchAuthorizationPageDisplayed(),
-                "Search Authorization page should remain stable after boundary search");
+                "Modify Search Authorization page should remain stable after boundary search");
     }
 
     @Then("authorization National ID length should be validated safely")
@@ -249,7 +249,7 @@ public class TC012_SearchAuthorization_StepDefination extends BaseClass {
 
     @Then("authorization text search {string} should follow configured matching rules")
     public void authorization_text_search_should_follow_configured_matching_rules(String inputText) {
-        SearchAuthorizationPage page = getPage();
+        ModifySearchAuthorizationPage page = getPage();
         String expected = ConfigReader.resolve(inputText).trim();
         Assert.assertTrue(page.hasNoServerError(), "Unexpected server error on case/partial text search");
         if (page.hasResults()) {

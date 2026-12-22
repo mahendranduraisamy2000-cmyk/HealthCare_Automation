@@ -20,11 +20,11 @@ import com.egypt.utills.BaseClass;
 import com.egypt.utills.ConfigReader;
 
 /**
- * Page Object Model for EgyHB Pro "Search Authorization"
+ * Page Object Model for EgyHB Pro "Modify Search Authorization"
  * ({@code /ehb-QA/authorization/search}).
  * All DOM IDs are verified against the live QA Ant Design UI.
  */
-public class SearchAuthorizationPage extends BaseClass {
+public class ModifySearchAuthorizationPage extends BaseClass {
 
     // Navigation & Page Header
     private static final String SIDEBAR_LOADED =
@@ -70,10 +70,10 @@ public class SearchAuthorizationPage extends BaseClass {
 
     private WebDriver driver;
 
-    public SearchAuthorizationPage(WebDriver driver) {
+    public ModifySearchAuthorizationPage(WebDriver driver) {
         if (driver == null) {
             throw new IllegalArgumentException(
-                    "WebDriver is NULL. Initialize driver before creating SearchAuthorizationPage.");
+                    "WebDriver is NULL. Initialize driver before creating ModifySearchAuthorizationPage.");
         }
         this.driver = driver;
         PageFactory.initElements(driver, this);

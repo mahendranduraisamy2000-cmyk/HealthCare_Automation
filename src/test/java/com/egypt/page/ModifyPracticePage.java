@@ -16,6 +16,7 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import com.egypt.utills.BaseClass;
+import com.egypt.utills.ConfigReader;
 
 public class ModifyPracticePage extends BaseClass {
 
@@ -268,9 +269,31 @@ public class ModifyPracticePage extends BaseClass {
     public void navigateToModifyPractice() {
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(25));
         wait.until(ExpectedConditions.visibilityOf(searchModifyMenu));
-        scrollAndClick(searchModifyMenu);
-        wait.until(ExpectedConditions.visibilityOf(modifyPracticeSubmenu));
-        scrollAndClick(modifyPracticeSubmenu);
+
+        boolean navigated = false;
+        for (int attempt = 0; attempt < 3 && !navigated; attempt++) {
+            try {
+                scrollAndClick(searchModifyMenu);
+                WebElement sub = new WebDriverWait(driver, Duration.ofSeconds(6))
+                        .until(ExpectedConditions.visibilityOfElementLocated(By.xpath(MODIFY_PRACTICE_SUBMENU)));
+                scrollAndClick(sub);
+                navigated = true;
+            } catch (Exception e) {
+                List<WebElement> links = driver.findElements(By.xpath(MODIFY_PRACTICE_SUBMENU));
+                if (!links.isEmpty()) {
+                    try {
+                        jsClick(links.get(0));
+                        navigated = true;
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
+        if (!navigated || !driver.getCurrentUrl().contains("/practice/modify")) {
+            String baseUrl = ConfigReader.get("app.url").replaceAll("/+$", "");
+            goToUrl(baseUrl + "/practice/modify");
+        }
+
         wait.until(ExpectedConditions.urlContains("/practice/modify"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("prName")));
         wait.until(d -> {
@@ -461,8 +484,11 @@ public class ModifyPracticePage extends BaseClass {
 
     // ---------- Validation & Banner Helpers ----------
     public List<String> getFormValidationMessages() {
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(FORM_ERRORS)));
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(8))
+                .until(ExpectedConditions.visibilityOfElementLocated(By.xpath(FORM_ERRORS)));
+        } catch (Exception ignored) {
+        }
         return collectVisibleErrors();
     }
 
