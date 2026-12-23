@@ -775,8 +775,9 @@ public class PhysicianWorkingHoursPage extends BaseClass {
 
 	public void clickModifyOnFirstRow() {
 		waitForAntSpinnersToDisappear();
-		if (pageDriver.findElements(TABLE_ROWS).isEmpty() && isVisible(SEARCH_BTN)) {
-			safeClickLocator(SEARCH_BTN);
+		By searchBtn = By.xpath("//main//button[normalize-space()='Search']");
+		if (pageDriver.findElements(TABLE_ROWS).isEmpty() && isVisible(searchBtn)) {
+			safeClickLocator(searchBtn);
 			waitForAntSpinnersToDisappear();
 		}
 		if (pageDriver.findElements(TABLE_ROWS).isEmpty()) {
