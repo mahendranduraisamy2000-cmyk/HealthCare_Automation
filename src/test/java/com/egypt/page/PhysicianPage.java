@@ -77,7 +77,7 @@ public class PhysicianPage extends BaseClass {
     private static final String RESULT_ROWS = "//tr[contains(@class,'ant-table-row')]";
     private static final String NO_RECORDS = "//*[contains(normalize-space(),'No physician records matched')]";
     private static final String MODIFY_HEADER = "//*[self::h1 or self::h2 or self::h3 or self::h4][normalize-space()='Modify Physician']";
-    private static final String ROW_ACTION_BTN = "(//tr[contains(@class,'ant-table-row')]//button[normalize-space()='%s'])[1]";
+    private static final String ROW_ACTION_BTN = "(//tr[contains(@class,'ant-table-row')]//button[normalize-space()='%s' or .//span[normalize-space()='%s']])[1]";
     private static final String MODAL_CONFIRM_BTN = "//div[contains(@class,'ant-modal-content')]//button[normalize-space()='%s']";
 
     /** Mandatory text inputs on the Create Physician form (Specialty / Governorate are dropdowns, empty by default). */
@@ -573,7 +573,7 @@ public class PhysicianPage extends BaseClass {
     }
 
     public void openFirstSearchResultForEdit() {
-        WebElement editBtn = waitFor(String.format(ROW_ACTION_BTN, "Edit"));
+        WebElement editBtn = waitFor(String.format(ROW_ACTION_BTN, "Edit", "Edit"));
         elementClick(editBtn);
         waitFor(MODIFY_HEADER);
         waitFor(String.format(INPUT_BY_ID, "firstName"));
@@ -583,11 +583,19 @@ public class PhysicianPage extends BaseClass {
     public void searchByFirstName(String firstName) {
         enterText("firstName", firstName);
         elementClick(waitFor(SEARCH_BTN));
+        waitForAntSpinnersToDisappear();
         waitForSeconds();
+        if (driver.findElements(By.xpath(RESULT_ROWS)).isEmpty()) {
+            // Retry search once for intermittent /physician/search 0-row latency in CI
+            elementClick(waitFor(SEARCH_BTN));
+            waitForAntSpinnersToDisappear();
+            waitForSeconds();
+        }
     }
 
     public void clickFirstRowAction(String action) {
-        WebElement btn = waitFor(String.format(ROW_ACTION_BTN, action));
+        waitForAntSpinnersToDisappear();
+        WebElement btn = waitFor(String.format(ROW_ACTION_BTN, action, action));
         elementClick(btn);
         waitForSeconds();
     }

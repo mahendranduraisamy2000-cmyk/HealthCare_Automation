@@ -305,7 +305,8 @@ public class TC011_PhysicianWorkingHours_StepDefination extends BaseClass {
 
 	@When("clicks {string}")
 	public void clicks(String buttonText) {
-		if (getApplnUrl().toLowerCase().contains("/system/bump/")) {
+		String url = getApplnUrl().toLowerCase();
+		if (url.contains("/system/bump/")) {
 			BumpOutPage bumpPage = new BumpOutPage(driver);
 			if ("Submit".equalsIgnoreCase(buttonText) || "Save".equalsIgnoreCase(buttonText)) {
 				bumpPage.clickSubmit();
@@ -315,6 +316,21 @@ public class TC011_PhysicianWorkingHours_StepDefination extends BaseClass {
 				bumpPage.clickBackToSearch();
 			} else {
 				throw new IllegalArgumentException("Unsupported Bump Out button text: " + buttonText);
+			}
+			return;
+		}
+		if ("Add Template".equalsIgnoreCase(buttonText) || url.contains("superbill") || url.contains("template")) {
+			com.egypt.page.SuperbillTemplatePage sbPage = new com.egypt.page.SuperbillTemplatePage(driver);
+			if ("Add Template".equalsIgnoreCase(buttonText)) {
+				sbPage.clickAddTemplate();
+			} else if ("Close".equalsIgnoreCase(buttonText)) {
+				sbPage.clickClose();
+			} else if ("Back".equalsIgnoreCase(buttonText)) {
+				sbPage.clickBack();
+			} else if ("Save".equalsIgnoreCase(buttonText) || "Submit".equalsIgnoreCase(buttonText)) {
+				sbPage.clickAddTemplate();
+			} else {
+				throw new IllegalArgumentException("Unsupported Superbill Template button text: " + buttonText);
 			}
 			return;
 		}

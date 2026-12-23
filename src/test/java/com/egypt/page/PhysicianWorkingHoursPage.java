@@ -466,22 +466,40 @@ public class PhysicianWorkingHoursPage extends BaseClass {
 	}
 
 	public void uncheckAllDays() {
+		waitForAntSpinnersToDisappear();
 		By checkedLoc = By.xpath(activeScopeXpath() + "//label[contains(@class,'ant-checkbox-wrapper-checked')]");
-		for (WebElement el : pageDriver.findElements(checkedLoc)) {
-			scrollElementToCenter(el);
-			jsClick(el);
+		for (int attempt = 0; attempt < 12; attempt++) {
+			List<WebElement> checked = pageDriver.findElements(checkedLoc);
+			if (checked.isEmpty()) {
+				break;
+			}
+			try {
+				WebElement el = checked.get(0);
+				scrollElementToCenter(el);
+				jsClick(el);
+			} catch (StaleElementReferenceException ignored) {
+				// Re-query on next iteration after React re-render
+			}
 		}
 	}
 
 	public void selectDays(List<String> dayNames) {
+		waitForAntSpinnersToDisappear();
 		for (String day : dayNames) {
 			By dayLoc = By.xpath(activeScopeXpath()
-					+ "//label[contains(@class,'ant-checkbox-wrapper')][normalize-space()='" + day + "']");
-			WebElement cb = waitForVisibleLocator(dayLoc);
-			String cls = cb.getDomAttribute("class");
-			if (cls == null || !cls.contains("ant-checkbox-wrapper-checked")) {
-				scrollElementToCenter(cb);
-				jsClick(cb);
+					+ "//label[contains(@class,'ant-checkbox-wrapper')][normalize-space()='" + day
+					+ "' or .//span[normalize-space()='" + day + "']]");
+			for (int attempt = 0; attempt < 3; attempt++) {
+				try {
+					WebElement cb = waitForVisibleLocator(dayLoc);
+					String cls = cb.getDomAttribute("class");
+					if (cls == null || !cls.contains("ant-checkbox-wrapper-checked")) {
+						scrollElementToCenter(cb);
+						jsClick(cb);
+					}
+					break;
+				} catch (StaleElementReferenceException ignored) {
+				}
 			}
 		}
 	}

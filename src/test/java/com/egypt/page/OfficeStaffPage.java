@@ -140,16 +140,16 @@ public class OfficeStaffPage extends BaseClass {
 
 	public void openOfficeStaffFromSidebar() {
 		waitForPageReady();
-		// Wait briefly in case Practice Details was just clicked by the previous step
-		boolean menuReady = false;
-		try {
-			explicitWaitDriver(2).until(d -> isVisible(OFFICE_STAFF_MENU));
-			menuReady = true;
-		} catch (Exception ignored) {
-		}
-		if (!menuReady) {
+		// Expand Practice Details only if Office Staff submenu item is not currently visible
+		if (!isVisible(OFFICE_STAFF_MENU)) {
 			safeClickLocator(PRACTICE_DETAILS_MENU);
-			waitForVisibleLocator(OFFICE_STAFF_MENU);
+			try {
+				explicitWaitDriver(5).until(d -> isVisible(OFFICE_STAFF_MENU));
+			} catch (Exception ignored) {
+				// Retry once in case Practice Details was already open and first click collapsed it
+				safeClickLocator(PRACTICE_DETAILS_MENU);
+				waitForVisibleLocator(OFFICE_STAFF_MENU);
+			}
 		}
 		WebElement menu = waitForVisibleLocator(OFFICE_STAFF_MENU);
 		String href = menu.getDomAttribute("href");
@@ -163,31 +163,45 @@ public class OfficeStaffPage extends BaseClass {
 		}
 		safeClickLocator(OFFICE_STAFF_MENU);
 		waitForPageReady();
+		try {
+			explicitWaitDriver(15).until(d -> d.getCurrentUrl().toLowerCase().contains("staff")
+					|| isCreatePageDisplayed() || isSearchPageDisplayed());
+		} catch (Exception ignored) {
+		}
+		waitForAntSpinnersToDisappear();
 	}
 
 	private String staffRoute(String action) {
-		String prefix = !discoveredStaffBaseRoute.isEmpty() ? discoveredStaffBaseRoute : "/staff";
+		String prefix = !discoveredStaffBaseRoute.isEmpty() ? discoveredStaffBaseRoute : "/staff/office-staff";
 		return baseUrl() + prefix + "/" + action;
 	}
 
 	public void openCreatePage() {
 		waitForPageReady();
-		if (isCreatePageDisplayed()) {
+		By formReadyLoc = selectBoxByIdOrLabel(
+				new String[] { "oid", "locationId", "locId", "locId1", "officeLocation" }, "Location");
+		if (isCreatePageDisplayed() && isVisible(formReadyLoc)) {
 			return;
 		}
 		if (!getApplnUrl().toLowerCase().contains("/staff/office")) {
 			openOfficeStaffFromSidebar();
-			if (isCreatePageDisplayed()) {
+			if (isCreatePageDisplayed() && isVisible(formReadyLoc)) {
 				return;
 			}
 		}
 		if (getApplnUrl().toLowerCase().contains("/staff/office") && isVisible(CREATE_NAV_BTN)) {
 			safeClickLocator(CREATE_NAV_BTN);
-		} else {
+		} else if (!isCreatePageDisplayed()) {
 			openOfficeStaffFromSidebar();
+			if (!isCreatePageDisplayed() && isVisible(CREATE_NAV_BTN)) {
+				safeClickLocator(CREATE_NAV_BTN);
+			} else if (!isCreatePageDisplayed()) {
+				goToUrl(staffRoute("create"));
+			}
 		}
 		waitForPageReady();
-		waitUntilFluent(d -> isCreatePageDisplayed() || isVisible(SAVE_BTN));
+		waitUntilFluent(d -> isCreatePageDisplayed() && (isVisible(formReadyLoc) || isVisible(SAVE_BTN)));
+		waitForAntSpinnersToDisappear();
 	}
 
 	public void openSearchPage() {
@@ -740,26 +754,30 @@ public class OfficeStaffPage extends BaseClass {
 		String previousRowSnapshot = getFirstRowText();
 		safeClickLocator(SEARCH_BTN);
 		waitForAntSpinnersToDisappear();
-		// Explicitly wait until search results settle (matching row, empty state, or updated rows)
-		fluentWaitFor(getExplicitTimeout(), 250).until(d -> {
-			for (WebElement spinner : d.findElements(By.cssSelector(".ant-spin-spinning"))) {
-				try {
-					if (displayedMethod(spinner)) {
+		// Wait briefly for search results to settle without throwing Broken TimeoutException when results match previous row
+		try {
+			fluentWaitFor(10, 250).until(d -> {
+				for (WebElement spinner : d.findElements(By.cssSelector(".ant-spin-spinning"))) {
+					try {
+						if (displayedMethod(spinner)) {
+							return false;
+						}
+					} catch (StaleElementReferenceException ignored) {
 						return false;
 					}
-				} catch (StaleElementReferenceException ignored) {
-					return false;
 				}
-			}
-			if (countMatchingRows(searchKey) >= 1) {
-				return true;
-			}
-			if (isVisible(EMPTY_STATE)) {
-				return true;
-			}
-			String currentRow = getFirstRowText();
-			return !currentRow.isEmpty() && !currentRow.equals(previousRowSnapshot);
-		});
+				if (countMatchingRows(searchKey) >= 1) {
+					return true;
+				}
+				if (isVisible(EMPTY_STATE)) {
+					return true;
+				}
+				String currentRow = getFirstRowText();
+				return !currentRow.isEmpty() && !currentRow.equals(previousRowSnapshot);
+			});
+		} catch (org.openqa.selenium.TimeoutException ignored) {
+			waitForAntSpinnersToDisappear();
+		}
 	}
 
 	public int countMatchingRows(String text) {

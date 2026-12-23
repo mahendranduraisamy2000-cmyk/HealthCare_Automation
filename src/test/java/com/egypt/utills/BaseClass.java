@@ -823,33 +823,41 @@ public class BaseClass {
 		}
 
 		public void safeClickLocator(By locator) {
-			fluentWaitFor().until(d -> {
-				WebElement el = d.findElement(locator);
-				if (!displayedMethod(el) || !enabledMethod(el)) {
+			fluentWaitFor().withMessage("safeClickLocator timed out for: " + locator).until(d -> {
+				try {
+					WebElement el = d.findElement(locator);
+					if (!displayedMethod(el) || !enabledMethod(el)) {
+						return false;
+					}
+					scrollElementToCenter(el);
+					try {
+						el.click();
+					} catch (ElementClickInterceptedException e) {
+						jsClick(el);
+					}
+					return true;
+				} catch (StaleElementReferenceException e) {
 					return false;
 				}
-				scrollElementToCenter(el);
-				try {
-					el.click();
-				} catch (ElementClickInterceptedException e) {
-					jsClick(el);
-				}
-				return true;
 			});
 		}
 
 		public void safeTypeLocator(By locator, String value) {
-			fluentWaitFor().until(d -> {
-				WebElement el = d.findElement(locator);
-				if (!displayedMethod(el) || !enabledMethod(el)) {
+			fluentWaitFor().withMessage("safeTypeLocator timed out for: " + locator).until(d -> {
+				try {
+					WebElement el = d.findElement(locator);
+					if (!displayedMethod(el) || !enabledMethod(el)) {
+						return false;
+					}
+					scrollElementToCenter(el);
+					el.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
+					if (value != null && !value.isEmpty()) {
+						el.sendKeys(value);
+					}
+					return true;
+				} catch (StaleElementReferenceException e) {
 					return false;
 				}
-				scrollElementToCenter(el);
-				el.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
-				if (value != null && !value.isEmpty()) {
-					el.sendKeys(value);
-				}
-				return true;
 			});
 		}
 
@@ -901,7 +909,7 @@ public class BaseClass {
 
 		public void waitForTableSettled(By rowsLocator, By emptyLocator) {
 			By spinners = By.cssSelector(".ant-spin-spinning");
-			fluentWaitFor().until(d -> {
+			fluentWaitFor().withMessage("waitForTableSettled timed out for: " + rowsLocator).until(d -> {
 				for (WebElement spinner : d.findElements(spinners)) {
 					try {
 						if (displayedMethod(spinner)) {
