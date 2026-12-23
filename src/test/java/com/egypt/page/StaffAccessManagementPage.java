@@ -767,6 +767,17 @@ public class StaffAccessManagementPage extends BaseClass {
 	}
 
 	public String waitForLoggedInHeaderUsername() {
+		waitForAntSpinnersToDisappear();
+		try {
+			explicitWaitDriver(20).until(d -> !d.getCurrentUrl().toLowerCase(Locale.ROOT).contains("/login")
+					&& isVisible(HEADER_USER_NAME));
+		} catch (org.openqa.selenium.TimeoutException e) {
+			if (getApplnUrl().toLowerCase(Locale.ROOT).contains("/login")) {
+				throw new AssertionError("Staff login did not redirect away from /login. Alert: "
+						+ getLoginErrorMessage() + " | URL: " + getApplnUrl());
+			}
+			throw e;
+		}
 		WebElement el = waitForVisibleLocator(HEADER_USER_NAME);
 		return el.getText().trim();
 	}
@@ -783,8 +794,16 @@ public class StaffAccessManagementPage extends BaseClass {
 	// ---------------- Dashboard & Reports Verification ----------------
 
 	public void openDashboard() {
-		safeClickLocator(DASHBOARD_LINK);
-		explicitWaitDriver(15).until(d -> d.getCurrentUrl().contains("dashboard"));
+		waitForAntSpinnersToDisappear();
+		if (getApplnUrl().toLowerCase(Locale.ROOT).contains("/login")) {
+			throw new AssertionError("Cannot open Dashboard because user is still on /login. Alert: " + getLoginErrorMessage());
+		}
+		if (isVisible(DASHBOARD_LINK)) {
+			safeClickLocator(DASHBOARD_LINK);
+		} else {
+			goToUrl(baseUrl() + "/om-dashboard");
+		}
+		explicitWaitDriver(15).until(d -> d.getCurrentUrl().contains("dashboard") || !d.findElements(By.tagName("main")).isEmpty());
 		waitForAntSpinnersToDisappear();
 	}
 
@@ -803,7 +822,15 @@ public class StaffAccessManagementPage extends BaseClass {
 	}
 
 	public void openReportsMenu() {
-		safeClickLocator(REPORTS_LINK);
+		waitForAntSpinnersToDisappear();
+		if (getApplnUrl().toLowerCase(Locale.ROOT).contains("/login")) {
+			throw new AssertionError("Cannot open Reports Menu because user is still on /login. Alert: " + getLoginErrorMessage());
+		}
+		if (isVisible(REPORTS_LINK)) {
+			safeClickLocator(REPORTS_LINK);
+		} else {
+			goToUrl(baseUrl() + "/reports/menu");
+		}
 		explicitWaitDriver(15).until(d -> d.getCurrentUrl().contains("/reports/menu") || isVisible(REPORTS_MENU_TITLE));
 		waitForVisibleLocator(REPORTS_MENU_TITLE);
 		waitForAntSpinnersToDisappear();

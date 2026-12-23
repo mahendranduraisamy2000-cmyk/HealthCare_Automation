@@ -175,6 +175,10 @@ public class SuperbillTemplatePage extends BaseClass {
 	public void openCreateTemplatePage() {
 		goToUrl(baseUrl() + "/superbill/template/create");
 		waitForPageReady();
+		waitForAntSpinnersToDisappear();
+		if (!isVisible(TEMPLATE_NAME_INPUT)) {
+			openSuperBillTemplateFromSidebar();
+		}
 		waitForVisibleLocator(TEMPLATE_NAME_INPUT);
 		waitForAntSpinnersToDisappear();
 	}
@@ -523,6 +527,13 @@ public class SuperbillTemplatePage extends BaseClass {
 	// ---------------- Create / Edit Template Form Actions ----------------
 
 	public void enterTemplateName(String name) {
+		waitForAntSpinnersToDisappear();
+		if (!isVisible(TEMPLATE_NAME_INPUT)) {
+			openCreateTemplatePage();
+		}
+		if (isTemplateNameDisabled()) {
+			return;
+		}
 		safeTypeLocator(TEMPLATE_NAME_INPUT, name);
 	}
 

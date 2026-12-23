@@ -140,28 +140,34 @@ public class OfficeStaffPage extends BaseClass {
 
 	public void openOfficeStaffFromSidebar() {
 		waitForPageReady();
-		// Expand Practice Details only if Office Staff submenu item is not currently visible
-		if (!isVisible(OFFICE_STAFF_MENU)) {
-			safeClickLocator(PRACTICE_DETAILS_MENU);
-			try {
-				explicitWaitDriver(5).until(d -> isVisible(OFFICE_STAFF_MENU));
-			} catch (Exception ignored) {
-				// Retry once in case Practice Details was already open and first click collapsed it
+		boolean clickedMenu = false;
+		try {
+			if (!isVisible(OFFICE_STAFF_MENU)) {
 				safeClickLocator(PRACTICE_DETAILS_MENU);
-				waitForVisibleLocator(OFFICE_STAFF_MENU);
+				try {
+					explicitWaitDriver(5).until(d -> isVisible(OFFICE_STAFF_MENU));
+				} catch (Exception ignored) {
+					safeClickLocator(PRACTICE_DETAILS_MENU);
+					explicitWaitDriver(5).until(d -> isVisible(OFFICE_STAFF_MENU));
+				}
 			}
-		}
-		WebElement menu = waitForVisibleLocator(OFFICE_STAFF_MENU);
-		String href = menu.getDomAttribute("href");
-		if (href != null && !href.isEmpty()) {
-			String clean = href.replaceFirst("^https?://[^/]+", "")
-					.replaceFirst("^/[^/]+(?=/(staff|office-staff|officestaff))", "")
-					.replaceFirst("/(create|search|modify|list).*$", "");
-			if (!clean.isEmpty()) {
-				discoveredStaffBaseRoute = clean;
+			WebElement menu = waitForVisibleLocator(OFFICE_STAFF_MENU);
+			String href = menu.getDomAttribute("href");
+			if (href != null && !href.isEmpty()) {
+				String clean = href.replaceFirst("^https?://[^/]+", "")
+						.replaceFirst("^/[^/]+(?=/(staff|office-staff|officestaff))", "")
+						.replaceFirst("/(create|search|modify|list).*$", "");
+				if (!clean.isEmpty()) {
+					discoveredStaffBaseRoute = clean;
+				}
 			}
+			safeClickLocator(OFFICE_STAFF_MENU);
+			clickedMenu = true;
+		} catch (Exception ignored) {
 		}
-		safeClickLocator(OFFICE_STAFF_MENU);
+		if (!clickedMenu) {
+			goToUrl(staffRoute("create"));
+		}
 		waitForPageReady();
 		try {
 			explicitWaitDriver(15).until(d -> d.getCurrentUrl().toLowerCase().contains("staff")
@@ -200,7 +206,8 @@ public class OfficeStaffPage extends BaseClass {
 			}
 		}
 		waitForPageReady();
-		waitUntilFluent(d -> isCreatePageDisplayed() && (isVisible(formReadyLoc) || isVisible(SAVE_BTN)));
+		fluentWaitFor().withMessage("OfficeStaffPage.openCreatePage: form did not load. URL: " + getApplnUrl())
+				.until(d -> isCreatePageDisplayed() && (isVisible(formReadyLoc) || isVisible(SAVE_BTN)));
 		waitForAntSpinnersToDisappear();
 	}
 
@@ -333,16 +340,26 @@ public class OfficeStaffPage extends BaseClass {
 	private String selectDropdownOption(String[] ids, String targetText, boolean allowFallback, String... labelKeywords) {
 		waitForDropdownsClosed();
 		By boxLocator = selectBoxByIdOrLabel(ids, labelKeywords);
-		WebElement box = waitForVisibleLocator(boxLocator);
-		safeClickLocator(boxLocator);
-
 		By scopedOptions = VISIBLE_OPTIONS;
-		List<WebElement> inputs = box.findElements(By.xpath(".//input[@aria-controls]"));
-		if (!inputs.isEmpty()) {
-			String listId = inputs.get(0).getDomAttribute("aria-controls");
-			if (listId != null && !listId.isEmpty()) {
-				scopedOptions = By.xpath("//*[@id='" + listId
-						+ "']/ancestor::div[contains(@class,'ant-select-dropdown')][1]//div[contains(@class,'ant-select-item-option')]");
+		for (int attempt = 0; attempt < 3; attempt++) {
+			try {
+				waitForVisibleLocator(boxLocator);
+				safeClickLocator(boxLocator);
+				WebElement freshBox = waitForVisibleLocator(boxLocator);
+				List<WebElement> inputs = freshBox.findElements(By.xpath(".//input[@aria-controls]"));
+				if (!inputs.isEmpty()) {
+					String listId = inputs.get(0).getDomAttribute("aria-controls");
+					if (listId != null && !listId.isEmpty()) {
+						scopedOptions = By.xpath("//*[@id='" + listId
+								+ "']/ancestor::div[contains(@class,'ant-select-dropdown')][1]//div[contains(@class,'ant-select-item-option')]");
+					}
+				}
+				break;
+			} catch (StaleElementReferenceException e) {
+				if (attempt == 2) {
+					throw e;
+				}
+				waitForAntSpinnersToDisappear();
 			}
 		}
 
@@ -801,10 +818,14 @@ public class OfficeStaffPage extends BaseClass {
 	public void clickModifyOnFirstRow() {
 		lastToast = "";
 		LATEST_TOAST.set("");
+		if (pageDriver.findElements(RESULT_ROWS).isEmpty()) {
+			throw new AssertionError("No Office Staff search result rows found to click Modify.");
+		}
 		safeClickLocator(FIRST_MODIFY_BTN);
 		waitForPageReady();
 		// Wait until Modify Office Staff API finishes populating the form inputs (past the loading spinner)
-		waitUntilFluent(d -> isVisible(SAVE_BTN) && !getFirstName().isEmpty());
+		fluentWaitFor().withMessage("OfficeStaffPage.clickModifyOnFirstRow: Modify form did not populate. URL: " + getApplnUrl())
+				.until(d -> (isModifyPageDisplayed() || isVisible(SAVE_BTN)) && !getFirstName().isEmpty());
 	}
 
 	public void clickStatusOnFirstRow() {

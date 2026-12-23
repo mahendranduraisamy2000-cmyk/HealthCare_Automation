@@ -595,6 +595,10 @@ public class PhysicianPage extends BaseClass {
 
     public void clickFirstRowAction(String action) {
         waitForAntSpinnersToDisappear();
+        if (driver.findElements(By.xpath(RESULT_ROWS)).isEmpty()) {
+            throw new AssertionError("No Physician search result rows found to click '" + action
+                    + "' (possible /physician/search 0-row regression).");
+        }
         WebElement btn = waitFor(String.format(ROW_ACTION_BTN, action, action));
         elementClick(btn);
         waitForSeconds();

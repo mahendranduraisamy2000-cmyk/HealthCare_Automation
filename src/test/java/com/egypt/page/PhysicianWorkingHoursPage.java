@@ -331,13 +331,21 @@ public class PhysicianWorkingHoursPage extends BaseClass {
 	public String selectDropdownById(String id, String targetText, boolean allowFallback) {
 		By optLoc = openDropdownAndGetOptionsLocator(id);
 
-		// If searchable select and targetText provided, type to filter
-		List<WebElement> inputEls = pageDriver.findElements(By.xpath(activeScopeXpath() + "//input[@id='" + id + "']"));
-		if (!inputEls.isEmpty() && targetText != null && !targetText.isEmpty()
-				&& !"true".equalsIgnoreCase(getDomProperty(inputEls.get(0), "readOnly"))) {
-			WebElement input = inputEls.get(0);
-			input.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
-			input.sendKeys(targetText);
+		// If searchable select and targetText provided, type to filter (with stale-element retry)
+		By inputLoc = By.xpath(activeScopeXpath() + "//input[@id='" + id + "']");
+		for (int attempt = 0; attempt < 2; attempt++) {
+			try {
+				List<WebElement> inputEls = pageDriver.findElements(inputLoc);
+				if (!inputEls.isEmpty() && targetText != null && !targetText.isEmpty()
+						&& !"true".equalsIgnoreCase(getDomProperty(inputEls.get(0), "readOnly"))) {
+					WebElement input = inputEls.get(0);
+					input.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
+					input.sendKeys(targetText);
+				}
+				break;
+			} catch (StaleElementReferenceException ignored) {
+				waitForAntSpinnersToDisappear();
+			}
 		}
 
 		List<WebElement> opts = waitForDropdownOptions(optLoc, 8);
@@ -766,6 +774,14 @@ public class PhysicianWorkingHoursPage extends BaseClass {
 	}
 
 	public void clickModifyOnFirstRow() {
+		waitForAntSpinnersToDisappear();
+		if (pageDriver.findElements(TABLE_ROWS).isEmpty() && isVisible(SEARCH_BTN)) {
+			safeClickLocator(SEARCH_BTN);
+			waitForAntSpinnersToDisappear();
+		}
+		if (pageDriver.findElements(TABLE_ROWS).isEmpty()) {
+			throw new AssertionError("No Working Hours rows found in search table to click Modify.");
+		}
 		By firstModify = By.xpath("(//main//tr[contains(@class,'ant-table-row')]//button[contains(normalize-space(),'Modify')])[1]");
 		safeClickLocator(firstModify);
 		waitUntilFluent(d -> isModifyModalOpen() && !getDateValue("availableDateFrom").isEmpty());
